@@ -14,6 +14,14 @@ export const dynamic = "force-dynamic";
 
 const LIST_LIMIT = 100;
 
+interface TripCounts {
+  total: number | string;
+  active: number | string;
+  awaiting: number | string;
+  completed: number | string;
+  cancelled: number | string;
+}
+
 interface TripListRow {
   id: string;
   status: TripStatus;
@@ -127,47 +135,47 @@ export default async function TripsPage({
     .order("created_at", { ascending: false })
     .limit(LIST_LIMIT);
 
-  // Status breakdown via COUNT(head:true) queries: each returns just a number,
-  // not the rows, so the page never transfers thousands of trip rows merely to
-  // tally them — and it stays fast as the table grows. The four tiles always
-  // show the full breakdown (ignoring any status filter); `total` honours it.
-  const headCount = () =>
-    applyFilters(supabase.schema("app").from("trips").select("*", { count: "exact", head: true }));
-  let totalQ = headCount();
-  if (statusFilter) totalQ = totalQ.eq("status", statusFilter);
+  // One grouped call (migration 0074) instead of five separate COUNT queries:
+  // the tallies come back from a single scan, so the page makes five round
+  // trips to the database rather than nine. The four tiles always show the full
+  // breakdown (ignoring any status filter); `total` honours it.
+  const countsQ = supabase
+    .schema("app")
+    .rpc("fn_trip_status_counts", {
+      p_from: range?.start ?? null,
+      p_to: range?.end ?? null,
+      p_vehicle: vehicleId,
+      p_q: qText || null,
+      p_status: statusFilter,
+    })
+    .single<TripCounts>();
 
   // Everything in ONE parallel wave: filter options, status counts, list.
   const [
     { data: vehiclesOpt },
     { data: minRow },
     { data: maxRow },
-    { count: totalCnt },
-    { count: activeCnt },
-    { count: awaitingCnt },
-    { count: completedCnt },
-    { count: cancelledCnt },
+    { data: counts },
     listRes,
   ] = await Promise.all([
     supabase.schema("app").from("vehicles").select("id, plate_number, make, model").order("plate_number"),
     supabase.schema("app").from("trips").select("started_at").not("started_at", "is", null).order("started_at", { ascending: true }).limit(1).maybeSingle<{ started_at: string }>(),
     supabase.schema("app").from("trips").select("started_at").not("started_at", "is", null).order("started_at", { ascending: false }).limit(1).maybeSingle<{ started_at: string }>(),
-    totalQ,
-    headCount().in("status", ["in_progress", "paused"]),
-    headCount().eq("status", "ended"),
-    headCount().eq("status", "completed"),
-    headCount().eq("status", "cancelled"),
+    countsQ,
     listQ,
   ]);
 
   const months = monthsBetween(minRow?.started_at ?? null, maxRow?.started_at ?? null);
-  const active = activeCnt ?? 0;
-  const awaiting = awaitingCnt ?? 0;
-  const completed = completedCnt ?? 0;
-  const cancelled = cancelledCnt ?? 0;
+  // Postgres returns bigint as a string, so coerce before use.
+  const n = (v: number | string | null | undefined) => Number(v ?? 0);
+  const active = n(counts?.active);
+  const awaiting = n(counts?.awaiting);
+  const completed = n(counts?.completed);
+  const cancelled = n(counts?.cancelled);
 
   const { data: trips, error } = listRes as { data: TripListRow[] | null; error: { message: string } | null };
   // Total matching the current filters (incl. any status filter).
-  const total = totalCnt ?? 0;
+  const total = n(counts?.total);
 
   if (error) {
     return (
