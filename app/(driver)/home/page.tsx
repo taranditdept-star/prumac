@@ -144,26 +144,9 @@ export default async function DriverHomePage() {
   }
 
   return (
-    <div className="px-4 py-5 space-y-5">
+    <div className="px-4 py-4 space-y-4">
       {/* Daily attendance check-in — top of the home screen */}
       <AttendanceBanner />
-
-      {/* Open-trip reminder — red banner while a trip is still running */}
-      {activeTrip && (activeTrip.status === "in_progress" || activeTrip.status === "paused") && (
-        <Link
-          prefetch={false}
-          href={`/trip/${activeTrip.id}`}
-          className="flex items-center gap-3 rounded-2xl bg-rose-600 p-4 text-white active:scale-[0.99] transition-transform"
-        >
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-extrabold uppercase tracking-wide">
-              {t("openTrip")}{activeTrip.vehicles ? ` · ${activeTrip.vehicles.plate_number}` : ""}
-            </p>
-            <p className="text-[13px] text-white/90">{t("openTripBanner")}</p>
-          </div>
-          <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-rose-700">{t("endTrip")}</span>
-        </Link>
-      )}
 
       {/* Pending takeover banner */}
       {pendingTakeovers > 0 && (
@@ -191,23 +174,19 @@ export default async function DriverHomePage() {
         <ReadyToRollHero assignment={assignment} assignedCount={assignedCount} t={t} />
       )}
 
-      {driver && (
-        <Suspense fallback={null}>
-          <ComplianceCard driverId={driver.id} />
-        </Suspense>
-      )}
-
-      {/* One-tap actions: icon tiles, four per row, everything above the fold. */}
-      <section className="grid grid-cols-4 gap-x-2 gap-y-3">
+      <section className="grid grid-cols-4 gap-2">
         <Tile href="/checklist" icon={ClipboardCheck} tone="emerald" label={t("checklist")} />
         <Tile href="/fault/new" icon={ClipboardList} tone="amber" label="Fault" />
         <Tile href="/accident/new" icon={AlertOctagon} tone="rose" label={t("accident")} />
-        <Tile href="/handover" icon={ArrowLeftRight} tone="orange" label={t("handover")} />
-        <Tile href="/machine" icon={Truck} tone="yellow" label="Machine" />
-        <Tile href="/repair/new" icon={Wrench} tone="violet" label="Repair" />
-        <Tile href="/scorecard" icon={Award} tone="sky" label="Score" />
-        <Tile href="/leave" icon={CalendarDays} tone="slate" label="Leave" />
+        <Tile href="/handover" icon={ArrowLeftRight} tone="sky" label={t("handover")} />
       </section>
+      <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-500">
+        <Link href="/machine" className="py-1">Machine log</Link>
+        <Link href="/repair/new" className="py-1">Repair</Link>
+        <Link href="/scorecard" className="py-1">My score</Link>
+        <Link href="/leave" className="py-1">Leave</Link>
+        <Link href="/history" className="py-1">History</Link>
+      </nav>
 
       {/* Recent trips */}
       <section>
@@ -278,73 +257,26 @@ export default async function DriverHomePage() {
 }
 
 function ActiveTripHero({ trip, t }: { trip: ActiveTrip; t: T }) {
+  const v = trip.vehicles;
   return (
-    <Link prefetch={false} href={`/trip/${trip.id}`} className="block active:scale-[0.99] transition-transform">
-      <div className="relative rounded-[28px] bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 p-6 overflow-hidden">
-        {/* Decorative blobs */}
-        <div className="absolute -top-16 -right-16 h-56 w-56 rounded-full bg-orange-500/30 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-sky-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute inset-0 bg-grid opacity-30 pointer-events-none" />
-
-        <div className="relative">
-          <div className="flex items-center justify-between mb-4">
-            <TripStatusBadge status={trip.status} />
-            <div className="flex items-center gap-1.5 text-emerald-400">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <span className="text-[10px] uppercase tracking-[0.14em] font-bold">Live</span>
-            </div>
-          </div>
-
-          <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
-            {t("currentlyOnTrip")}
-          </p>
-          <p className="text-2xl font-bold text-white mt-1 leading-tight">
-            {trip.route_description ||
-              (trip.origin_label && trip.destination_label
-                ? `${trip.origin_label} → ${trip.destination_label}`
-                : "Trip in progress")}
-          </p>
-
-          {/* Vehicle + duration row */}
-          <div className="mt-5 flex items-center justify-between gap-3">
-            {trip.vehicles && (
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur border border-white/10 flex items-center justify-center shrink-0">
-                  <Truck className="h-7 w-7 text-orange-400" />
-                </div>
-                <div className="min-w-0">
-                  <PlateBadge
-                    plate={trip.vehicles.plate_number}
-                    country={trip.vehicles.plate_country}
-                    size="sm"
-                  />
-                  <p className="text-xs text-slate-300 mt-1 truncate">
-                    {trip.vehicles.make} {trip.vehicles.model}
-                  </p>
-                </div>
-              </div>
-            )}
-            <div className="text-right shrink-0">
-              <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
-                {t("duration")}
-              </p>
-              <p className="text-2xl font-bold text-white tabular font-plate">
-                {duration(trip.started_at)}
-              </p>
-            </div>
-          </div>
-
-          {/* CTA */}
-          <div className="mt-6 flex items-center justify-between rounded-2xl bg-white/10 backdrop-blur border border-white/10 px-5 py-3.5">
-            <span className="text-sm font-bold text-white">{t("manageTrip")}</span>
-            <ChevronRight className="h-5 w-5 text-white" />
-          </div>
-        </div>
+    <div className="rounded-[28px] bg-white border border-ink-200/70 p-5 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.15)]">
+      <div className="flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> On a trip · {duration(trip.started_at)}
+        </span>
+        {v && <PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" />}
       </div>
-    </Link>
+      <p className="mt-3 text-xl font-bold text-ink-900 leading-tight">
+        {trip.origin_label && trip.destination_label ? `${trip.origin_label} → ${trip.destination_label}` : "Trip in progress"}
+      </p>
+      <Link
+        prefetch={false}
+        href={`/trip/${trip.id}`}
+        className="mt-4 flex items-center justify-center gap-2 h-16 rounded-2xl bg-rose-600 text-white text-lg font-bold active:scale-[0.98] transition-transform shadow-lg shadow-rose-600/25"
+      >
+        {t("endTrip")}
+      </Link>
+    </div>
   );
 }
 
@@ -358,50 +290,24 @@ function ReadyToRollHero({
   t: T;
 }) {
   const v = assignment?.vehicles;
-
-  if (!v) {
-    return (
-      <div className="relative rounded-[28px] bg-gradient-to-br from-ink-100 to-ink-50 border border-ink-200 p-6 overflow-hidden">
-        <div className="inline-flex h-14 w-14 rounded-2xl bg-white items-center justify-center mb-3 ring-1 ring-ink-200">
-          <Truck className="h-7 w-7 text-ink-400" />
-        </div>
-        <p className="text-lg font-bold text-ink-900">{t("noVehicle")}</p>
-        <p className="text-sm text-ink-500 mt-1">
-          {t("noVehicleSub")}
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative rounded-[28px] bg-ink-950 p-5 overflow-hidden text-white shadow-[0_16px_40px_-16px_rgba(15,23,42,0.6)]">
-      <div className="absolute -top-20 -right-16 h-52 w-52 rounded-full bg-orange-500/25 blur-3xl pointer-events-none" />
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] text-white/50">{t("yourVehicle")}</p>
-          <p className="text-xl font-bold leading-tight truncate">{v.make} {v.model}</p>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="whitespace-nowrap"><PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" /></span>
-            <span className="inline-flex items-center gap-1 text-xs text-white/70 font-plate whitespace-nowrap">
-              <Gauge className="h-3.5 w-3.5" />{v.current_odometer_km.toLocaleString()} km
-            </span>
+    <div className="rounded-[28px] bg-white border border-ink-200/70 p-5 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.15)]">
+      {v ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-base font-bold text-ink-900 truncate">{v.make} {v.model}</p>
+            <p className="text-xs text-ink-500 font-plate">{v.current_odometer_km.toLocaleString()} km{assignedCount > 1 ? ` · ${assignedCount} vehicles` : ""}</p>
           </div>
+          <PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" />
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300 shrink-0">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{t("readyToRoll")}
-        </span>
-      </div>
-      {assignedCount > 1 && (
-        <p className="relative mt-2 text-[11px] text-white/50">{assignedCount} vehicles assigned · pick one when you start</p>
+      ) : (
+        <p className="text-sm text-ink-500">Pick a vehicle when you start.</p>
       )}
       <Link
         href="/trip/start"
-        className="relative mt-4 flex items-center justify-between h-14 rounded-2xl bg-orange-500 pl-5 pr-2 font-bold text-base active:scale-[0.98] transition-transform shadow-lg shadow-orange-500/30"
+        className="mt-4 flex items-center justify-center gap-2 h-16 rounded-2xl bg-orange-500 text-white text-lg font-bold active:scale-[0.98] transition-transform shadow-lg shadow-orange-500/30"
       >
-        {t("startTrip")}
-        <span className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center">
-          <Play className="h-5 w-5" fill="currentColor" />
-        </span>
+        <Play className="h-5 w-5" fill="currentColor" /> {t("startTrip")}
       </Link>
     </div>
   );

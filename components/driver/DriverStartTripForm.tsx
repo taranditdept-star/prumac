@@ -85,6 +85,35 @@ export function DriverStartTripForm({
     defaultSubsidiaryId ??
     (prefs.subsidiary_id && subsidiaries.some((s) => s.id === prefs.subsidiary_id) ? prefs.subsidiary_id : "");
 
+  // Wizard state. A returning driver (route remembered) goes straight from
+  // the reading to the summary: type km, press Go, press Start.
+  const [step, setStep] = useState(0);
+  const [km, setKm] = useState(String(currentOdometer));
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [purpose, setPurpose] = useState("delivery");
+  const [sub, setSub] = useState("");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setKm(String(lastKm));
+  }, [lastKm]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFrom(prefs.origin_label ?? "");
+    setTo(prefs.destination_label ?? "");
+    setPurpose(prefs.purpose ?? "delivery");
+    setSub(subDefault);
+  }, [prefs, subDefault]);
+  const go = (n: number) => {
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (n === 1) setTimeout(() => document.getElementById(from ? "dest" : "origin")?.focus(), 60);
+  };
+  const afterKm = () => {
+    if (!km.trim()) return;
+    go(from && to && sub ? 4 : 1);
+  };
+
   async function submit(fd: FormData, confirmed: boolean, clientRef: string) {
     const entered = Math.round(Number(fd.get("start_odometer_km")) * 10) / 10;
     fd.set("start_odometer_km", String(entered));
@@ -186,7 +215,8 @@ export function DriverStartTripForm({
       if (issue) {
         confirmed = await ask(issueMessage(issue));
         if (!confirmed) {
-          formRef.current?.querySelector<HTMLInputElement>("input[name=start_odometer_km]")?.select();
+          setStep(0);
+          setTimeout(() => formRef.current?.querySelector<HTMLInputElement>("input[name=start_odometer_km]")?.select(), 60);
           return;
         }
       }
@@ -194,7 +224,11 @@ export function DriverStartTripForm({
     });
   }
 
-  const label = "block text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1";
+  const nextBtn = "mt-3 w-full h-14 rounded-2xl bg-ink-900 text-white font-bold text-base active:scale-[0.98] transition-transform";
+  const chip = (on: boolean) =>
+    `min-h-11 px-4 py-2 rounded-2xl text-sm font-semibold border inline-flex items-center transition-all duration-150 active:scale-95 ${
+      on ? "bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/25" : "bg-white border-ink-200 text-ink-800"
+    }`;
   const field =
     "h-12 w-full rounded-xl border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
 
@@ -202,86 +236,97 @@ export function DriverStartTripForm({
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-3" key={JSON.stringify(prefs) + lastKm}>
       {dialog}
 
-      {/* Reading first — it is the one thing that changes every time. */}
-      <div className="rounded-2xl bg-white border border-ink-200 p-3 shadow-sm">
-        <label htmlFor="start-km" className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1">
-          <span className="inline-flex items-center gap-1.5"><Gauge className="h-4 w-4" /> Odometer (km)</span>
-          <span className="normal-case tracking-normal font-medium text-ink-400">last {formatKm(lastKm)}</span>
-        </label>
-        <input
-          id="start-km"
-          name="start_odometer_km"
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step={0.1}
-          defaultValue={lastKm}
-          onFocus={(e) => e.currentTarget.select()}
-          className="h-14 w-full rounded-xl bg-ink-50 text-center text-3xl font-plate font-bold tabular text-ink-900"
-          required
-        />
+      {/* Step-by-step: one question at a time, moves on by itself.
+          Inputs stay mounted (hidden) so FormData and submit are unchanged. */}
+      <div className="flex items-center gap-1.5 px-1" aria-hidden>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <span key={i} className={`h-1 flex-1 rounded-full transition-all duration-500 ${i <= step ? "bg-orange-500" : "bg-ink-200"}`} />
+        ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className={label} htmlFor="origin">From</label>
-          <input id="origin" name="origin_label" defaultValue={prefs.origin_label ?? ""} placeholder="Harare" className={field} />
-        </div>
-        <div>
-          <label className={label} htmlFor="dest">To</label>
-          <input id="dest" name="destination_label" defaultValue={prefs.destination_label ?? ""} placeholder="Bulawayo" className={field} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label className={label} htmlFor="purpose">Purpose</label>
-          <select id="purpose" name="purpose" defaultValue={prefs.purpose ?? "delivery"} className={field + " px-3"}>
-            {TRIP_PURPOSES.map(([v, l]) => (
-              <option key={v} value={v}>{l}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={label} htmlFor="sub">Bill to</label>
-          <select id="sub" name="subsidiary_id" defaultValue={subDefault} className={field + " px-3"} required>
-            <option value="">— select —</option>
-            {subsidiaries.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      <input
-        name="purpose_detail"
-        type="text"
-        maxLength={200}
-        defaultValue={prefs.purpose_detail ?? ""}
-        placeholder="Details (optional)"
-        className={field}
-      />
-
-      {/* Photo: encouraged, never required, never waited on. */}
-      <details className="rounded-2xl bg-white border border-ink-200 group" open={!!photoFile}>
-        <summary className="min-h-12 px-3 flex items-center gap-2 cursor-pointer list-none text-sm font-semibold text-ink-700">
-          <Camera className="h-4 w-4 text-ink-500" />
-          {photoFile ? "Odometer photo added ✓" : "Add odometer photo (optional)"}
-        </summary>
-        <div className="px-4 pb-4">
-          <SinglePhotoInput onFileChange={setPhotoFile} label="odometer" persistKey="odometer-photo" cameraOnly />
-          <OdometerOcr
-            file={photoFile}
-            lastKm={lastKm}
-            onUse={(n) => {
-              const el = formRef.current?.querySelector<HTMLInputElement>("input[name=start_odometer_km]");
-              if (el) { el.value = String(n); el.focus(); }
-            }}
+      <div className={step === 0 ? "animate-in fade-in slide-in-from-right-4 duration-300" : "hidden"}>
+        <p className="text-lg font-bold text-ink-900 mb-2">What does the odometer say?</p>
+        <div className="rounded-2xl bg-white border border-ink-200 p-3 shadow-sm">
+          <input
+            id="start-km"
+            name="start_odometer_km"
+            type="number"
+            inputMode="decimal"
+            enterKeyHint="next"
+            min={0}
+            step={0.1}
+            value={km}
+            onChange={(e) => setKm(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); afterKm(); } }}
+            onFocus={(e) => e.currentTarget.select()}
+            className="h-16 w-full rounded-xl bg-ink-50 text-center text-4xl font-plate font-bold tabular text-ink-900"
+            required
           />
+          <p className="mt-1.5 text-center text-xs text-ink-500">Last reading {formatKm(lastKm)} km</p>
         </div>
-      </details>
+        <button type="button" onClick={afterKm} className={nextBtn}>Continue</button>
+      </div>
 
-      {agreement && !rememberedTerms && (
+      <div className={step === 1 ? "animate-in fade-in slide-in-from-right-4 duration-300 space-y-2" : "hidden"}>
+        <p className="text-lg font-bold text-ink-900">Where are you going?</p>
+        <input
+          id="origin" name="origin_label" value={from} onChange={(e) => setFrom(e.target.value)}
+          placeholder="From (e.g. Bulawayo)" enterKeyHint="next" className={field}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); document.getElementById("dest")?.focus(); } }}
+        />
+        <input
+          id="dest" name="destination_label" value={to} onChange={(e) => setTo(e.target.value)}
+          placeholder="To (e.g. Gwanda)" enterKeyHint="next" className={field}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(purpose ? (sub ? 4 : 3) : 2); } }}
+        />
+        <button type="button" onClick={() => go(2)} className={nextBtn}>Continue</button>
+      </div>
+
+      <div className={step === 2 ? "animate-in fade-in slide-in-from-right-4 duration-300" : "hidden"}>
+        <p className="text-lg font-bold text-ink-900 mb-2">What is the trip for?</p>
+        <input type="hidden" name="purpose" value={purpose} />
+        <div className="flex flex-wrap gap-2">
+          {TRIP_PURPOSES.map(([v, l]) => (
+            <button key={v} type="button" onClick={() => { setPurpose(v); go(sub ? 4 : 3); }} className={chip(purpose === v)}>{l}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className={step === 3 ? "animate-in fade-in slide-in-from-right-4 duration-300" : "hidden"}>
+        <p className="text-lg font-bold text-ink-900 mb-2">Which company pays?</p>
+        <input type="hidden" name="subsidiary_id" value={sub} />
+        <div className="grid grid-cols-2 gap-2">
+          {subsidiaries.map((x) => (
+            <button key={x.id} type="button" onClick={() => { setSub(x.id); go(4); }} className={chip(sub === x.id) + " justify-center text-center"}>{x.name}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className={step === 4 ? "animate-in fade-in slide-in-from-bottom-4 duration-300 space-y-2" : "hidden"}>
+        <p className="text-lg font-bold text-ink-900">Ready to go</p>
+        <div className="rounded-2xl bg-white border border-ink-200 divide-y divide-ink-100 overflow-hidden">
+          <Row label="Odometer" value={`${formatKm(Number(km) || 0)} km`} onClick={() => go(0)} />
+          <Row label="Route" value={`${from || "—"} → ${to || "—"}`} onClick={() => go(1)} />
+          <Row label="For" value={TRIP_PURPOSES.find(([v]) => v === purpose)?.[1] ?? "—"} onClick={() => go(2)} />
+          <Row label="Bill to" value={subsidiaries.find((x) => x.id === sub)?.name ?? "Tap to choose"} onClick={() => go(3)} />
+        </div>
+        <input
+          name="purpose_detail" type="text" maxLength={200}
+          defaultValue={prefs.purpose_detail ?? ""} placeholder="Note (optional)" className={field}
+        />
+        <details className="rounded-2xl bg-white border border-ink-200" open={!!photoFile}>
+          <summary className="min-h-12 px-3 flex items-center gap-2 cursor-pointer list-none text-sm font-semibold text-ink-700">
+            <Camera className="h-4 w-4 text-ink-500" />
+            {photoFile ? "Odometer photo added ✓" : "Add odometer photo (optional)"}
+          </summary>
+          <div className="px-4 pb-4">
+            <SinglePhotoInput onFileChange={setPhotoFile} label="odometer" persistKey="odometer-photo" cameraOnly />
+            <OdometerOcr file={photoFile} lastKm={lastKm} onUse={(n) => setKm(String(n))} />
+          </div>
+        </details>
+      </div>
+
+      {step === 4 && agreement && !rememberedTerms && (
         <label className="flex items-center gap-3 rounded-xl px-1 py-1 cursor-pointer">
           <input
             type="checkbox"
@@ -304,7 +349,8 @@ export function DriverStartTripForm({
 
       <button
         type="submit"
-        disabled={isPending || (!!agreement && !accepted)}
+        hidden={step !== 4}
+        disabled={isPending || (!!agreement && !accepted) || !sub}
         className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 w-full min-h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
       >
         <Play className="h-6 w-6" />
@@ -351,5 +397,14 @@ export function DriverStartTripForm({
         </div>
       )}
     </form>
+  );
+}
+
+function Row({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full flex items-center justify-between gap-3 px-4 h-12 text-left active:bg-ink-50">
+      <span className="text-xs text-ink-500">{label}</span>
+      <span className="text-sm font-semibold text-ink-900 truncate">{value}</span>
+    </button>
   );
 }

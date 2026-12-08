@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun, Monitor } from "lucide-react";
 
-const ORDER = ["system", "light", "dark"] as const;
-const LABEL = { system: "Theme: phone setting", light: "Theme: light", dark: "Theme: dark" } as const;
+const ORDER = ["light", "dark"] as const;
+const LABEL = { light: "Theme: light", dark: "Theme: dark" } as const;
 
 /** One button that cycles phone setting → light → dark. */
 export function ThemeToggle({ className }: { className?: string }) {
@@ -13,7 +13,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const current = (mounted && (ORDER as readonly string[]).includes(theme ?? "") ? theme : "system") as (typeof ORDER)[number];
+  const current = (mounted && (ORDER as readonly string[]).includes(theme ?? "") ? theme : "light") as (typeof ORDER)[number];
   const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length];
   const Icon = current === "dark" ? Moon : current === "light" ? Sun : Monitor;
 
