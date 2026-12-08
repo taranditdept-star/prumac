@@ -26,7 +26,7 @@ export function SeverityPicker<T extends string>({
   const current = options.find((o) => o.value === value);
   return (
     <div>
-      <div role="radiogroup" className="grid grid-cols-4 gap-1 rounded-2xl bg-ink-100/80 p-1">
+      <div role="radiogroup" className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 dark:bg-slate-800 p-1">
         {options.map((o) => {
           const t = TONES[o.color as SeverityTone] ?? TONES.amber;
           const active = o.value === value;
@@ -38,7 +38,7 @@ export function SeverityPicker<T extends string>({
               aria-checked={active}
               onClick={() => onChange(o.value)}
               className={`h-11 rounded-xl text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-95 ${
-                active ? `${t.on} shadow-md` : "text-ink-600 hover:bg-white/70"
+                active ? `${t.on} shadow-md` : "text-slate-700 dark:text-slate-200 hover:bg-white/70 dark:hover:bg-slate-700"
               }`}
             >
               {!active && <span className={`h-2 w-2 rounded-full ${t.dot}`} />}
@@ -47,7 +47,7 @@ export function SeverityPicker<T extends string>({
           );
         })}
       </div>
-      {current && <p className="mt-1.5 px-1 text-xs text-ink-500">{current.desc}</p>}
+      {current && <p className="mt-1.5 px-1 text-xs text-slate-500 dark:text-slate-400">{current.desc}</p>}
     </div>
   );
 }
