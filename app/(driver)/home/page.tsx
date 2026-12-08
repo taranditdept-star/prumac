@@ -44,6 +44,8 @@ interface RecentTrip {
   id: string;
   status: TripStatus;
   route_description: string | null;
+  origin_label: string | null;
+  destination_label: string | null;
   start_odometer_km: number | null;
   end_odometer_km: number | null;
   started_at: string | null;
@@ -113,7 +115,7 @@ export default async function DriverHomePage() {
       supabase
         .schema("app")
         .from("trips")
-        .select("id, status, route_description, start_odometer_km, end_odometer_km, started_at, vehicles(plate_number, plate_country)")
+        .select("id, status, route_description, origin_label, destination_label, start_odometer_km, end_odometer_km, started_at, vehicles(plate_number, plate_country)")
         .eq("driver_id", driver.id)
         .eq("status", "completed")
         .order("completed_at", { ascending: false })
@@ -227,7 +229,7 @@ export default async function DriverHomePage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-ink-900 truncate">
-                      {t.route_description ?? "Trip"}
+                      {t.route_description ?? (t.origin_label && t.destination_label ? `${t.origin_label} → ${t.destination_label}` : "Trip")}
                     </p>
                     <div className="flex items-center gap-2 mt-1">
                       {t.vehicles && (
