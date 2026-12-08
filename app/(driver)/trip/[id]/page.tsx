@@ -7,7 +7,8 @@ import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
 import { TripActions } from "@/components/ops/TripActions";
 import { GpsTracker } from "@/components/driver/GpsTracker";
-import { ShareToWhatsApp } from "@/components/driver/ShareToWhatsApp";
+import { ShareToWhatsApp, type ShareTrip } from "@/components/driver/ShareToWhatsApp";
+import { formatKm } from "@/lib/validation/odometer";
 import { purposeText } from "@/lib/trip-purposes";
 import type { CountryCode, TripStatus } from "@/types/domain";
 
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 interface TripDetail {
   id: string;
   driver_id: string;
+  vehicle_id: string;
   status: TripStatus;
   purpose: string;
   purpose_detail: string | null;
@@ -49,7 +51,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
     .schema("app")
     .from("trips")
     .select(`
-      id, driver_id, status, purpose, purpose_detail, route_description, origin_label, destination_label,
+      id, driver_id, vehicle_id, status, purpose, purpose_detail, route_description, origin_label, destination_label,
       start_odometer_km, end_odometer_km, started_at, ended_at,
       vehicles(plate_number, plate_country, make, model),
       subsidiaries(name)
@@ -70,8 +72,28 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
 
   const distance =
     trip.start_odometer_km != null && trip.end_odometer_km != null
-      ? trip.end_odometer_km - trip.start_odometer_km
+      ? Math.round((Number(trip.end_odometer_km) - Number(trip.start_odometer_km)) * 10) / 10
       : null;
+
+  const isIn = trip.status === "ended" || trip.status === "completed";
+  // Same details as the app record, so the WhatsApp post and the app agree.
+  const share: ShareTrip | null = trip.vehicles
+    ? {
+        direction: isIn ? "IN" : "OUT",
+        driverName: profile.full_name ?? "Driver",
+        plate: trip.vehicles.plate_number,
+        vehicle: `${trip.vehicles.make} ${trip.vehicles.model}`.trim() || null,
+        loggedAt: isIn ? trip.ended_at : trip.started_at,
+        route:
+          trip.origin_label && trip.destination_label
+            ? `${trip.origin_label} → ${trip.destination_label}`
+            : trip.route_description || "—",
+        startKm: trip.start_odometer_km == null ? null : Number(trip.start_odometer_km),
+        endKm: trip.end_odometer_km == null ? null : Number(trip.end_odometer_km),
+        billTo: trip.subsidiaries?.name ?? null,
+        purpose: purposeText(trip.purpose, trip.purpose_detail),
+      }
+    : null;
 
   return (
     <div className="p-4 pt-6 space-y-5">
@@ -82,6 +104,19 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
         <ArrowLeft className="h-4 w-4" />
         Home
       </Link>
+
+      {/* WhatsApp Log Book post first: it is the next thing the driver does
+          after starting (OUT) and after ending (IN). */}
+      {share && trip.status !== "cancelled" && (
+        <div className={isIn ? "rounded-3xl bg-emerald-50 border border-emerald-200 p-4 space-y-3" : ""}>
+          {isIn && (
+            <p className="text-lg font-bold text-emerald-900">
+              Trip ended{distance != null ? ` · ${formatKm(distance)} km` : ""}. Post it to the group:
+            </p>
+          )}
+          <ShareToWhatsApp trip={share} />
+        </div>
+      )}
 
       {/* Hero */}
       <div className="relative rounded-3xl bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 p-5 overflow-hidden">
@@ -116,19 +151,19 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
           icon={Gauge}
           tone="sky"
           label="Start km"
-          value={trip.start_odometer_km != null ? trip.start_odometer_km.toLocaleString() : "—"}
+          value={formatKm(trip.start_odometer_km)}
         />
         <FactTile
           icon={Gauge}
           tone={trip.end_odometer_km ? "violet" : "ink"}
           label="End km"
-          value={trip.end_odometer_km != null ? trip.end_odometer_km.toLocaleString() : "—"}
+          value={formatKm(trip.end_odometer_km)}
         />
         <FactTile
           icon={MapPin}
           tone={distance != null ? "emerald" : "ink"}
           label="Distance"
-          value={distance != null ? `${distance.toLocaleString()} km` : "—"}
+          value={distance != null ? `${formatKm(distance)} km` : "—"}
         />
         <FactTile
           icon={Clock}
@@ -137,28 +172,6 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
           value={duration(trip.started_at, trip.ended_at)}
         />
       </div>
-
-      {/* Share to the WhatsApp mileage group — same details as the app record */}
-      {trip.vehicles && trip.status !== "cancelled" && (
-        <ShareToWhatsApp
-          trip={{
-            direction: trip.status === "ended" || trip.status === "completed" ? "IN" : "OUT",
-            driverName: profile.full_name ?? "Driver",
-            plate: trip.vehicles.plate_number,
-            vehicle: `${trip.vehicles.make} ${trip.vehicles.model}`.trim() || null,
-            loggedAt:
-              trip.status === "ended" || trip.status === "completed" ? trip.ended_at : trip.started_at,
-            route:
-              trip.origin_label && trip.destination_label
-                ? `${trip.origin_label} → ${trip.destination_label}`
-                : trip.route_description || "—",
-            startKm: trip.start_odometer_km,
-            endKm: trip.end_odometer_km,
-            billTo: trip.subsidiaries?.name ?? null,
-            purpose: purposeText(trip.purpose, trip.purpose_detail),
-          }}
-        />
-      )}
 
       {trip.subsidiaries && (
         <div className="rounded-2xl bg-white border border-ink-200/70 p-4 flex items-center gap-3">
@@ -205,8 +218,10 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
       <TripActions
         tripId={trip.id}
         status={trip.status}
-        startOdometer={trip.start_odometer_km}
+        startOdometer={trip.start_odometer_km == null ? null : Number(trip.start_odometer_km)}
         isManager={false}
+        vehicleId={trip.vehicle_id}
+        share={share ?? undefined}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   BarChart3, DollarSign, Activity, Truck, Award, AlertCircle,
-  TrendingUp, Wrench, Download, ArrowUpRight, Sparkles,
+  TrendingUp, Wrench, Smartphone, Download, ArrowUpRight, Sparkles,
 } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -137,6 +137,13 @@ export default async function ReportsPage() {
             >
               <Wrench className="h-4 w-4" />
               Cost analytics
+            </Link>
+            <Link
+              href="/reports/not-logging"
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white/10 backdrop-blur text-white text-sm font-semibold hover:bg-white/15 border border-white/10 transition-colors"
+            >
+              <Smartphone className="h-4 w-4" />
+              Not logging in app
             </Link>
             <ReportEmailButton />
             <a

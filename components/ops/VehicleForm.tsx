@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { createVehicle, updateVehicle } from "@/actions/vehicles";
 import type { VehicleRow } from "@/types/domain";
+import { MACHINE_TYPES, MACHINE_LABEL } from "@/lib/machine-types";
 
 interface SubsidiaryOption {
   id: string;
@@ -291,6 +292,35 @@ export function VehicleForm({ vehicle, subsidiaries, onSaved }: VehicleFormProps
               type="number"
               min={100}
               defaultValue={vehicle?.service_interval_km ?? 5000}
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="machine_type">Machine type</Label>
+            <select
+              id="machine_type"
+              name="machine_type"
+              defaultValue={vehicle?.machine_type ?? "car"}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              {MACHINE_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {MACHINE_LABEL[t]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="hourly_rate">Hourly rate ($/hr, TLB/excavator)</Label>
+            <Input
+              id="hourly_rate"
+              name="hourly_rate"
+              type="number"
+              inputMode="decimal"
+              step={0.01}
+              min={0}
+              defaultValue={vehicle?.hourly_rate ?? ""}
             />
           </div>
         </div>

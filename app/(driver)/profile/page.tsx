@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, UserPen } from "lucide-react";
 import { requireDriverAccess } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
+import { getDriverT } from "@/lib/i18n/driver-server";
+import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
 import { MyProfileForm, type MyProfile } from "@/components/driver/MyProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +28,7 @@ export default async function DriverProfilePage() {
   // inside a SECURITY DEFINER function, so it can only touch their own row.
   const { profile } = await requireDriverAccess();
   const supabase = await createClient();
+  const t = await getDriverT();
 
   // Readable thanks to the drivers_read_self policy added in 0070.
   const { data: driver } = await supabase
@@ -58,17 +61,24 @@ export default async function DriverProfilePage() {
   return (
     <div className="space-y-5 p-4 pt-6">
       <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500">
-        <ArrowLeft className="h-4 w-4" /> Home
+        <ArrowLeft className="h-4 w-4" /> {t("home")}
       </Link>
+
+      <div className="flex items-center justify-between rounded-2xl border border-ink-200 bg-white px-4 py-3">
+        <span className="text-sm font-bold text-ink-800">{t("language")}</span>
+        <LangToggle />
+      </div>
+
+      <HelpContact variant="card" />
 
       <header>
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-orange-50 px-3 py-1">
           <UserPen className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-orange-700">My details</span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-orange-700">{t("profile")}</span>
         </div>
-        <h1 className="text-2xl font-bold text-ink-900">Keep your details up to date</h1>
+        <h1 className="text-2xl font-bold text-ink-900">{t("keepDetails")}</h1>
         <p className="mt-1 text-sm text-ink-500">
-          The office uses these to reach you and to check your licence is valid.
+          {t("keepDetailsSub")}
         </p>
       </header>
 

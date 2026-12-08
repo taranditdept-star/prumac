@@ -31,6 +31,9 @@ import {
   PiggyBank,
   Sparkles,
   HandCoins,
+  Smartphone,
+  KeyRound,
+  Tractor,
 } from "lucide-react";
 import type { AppRole } from "@/types/domain";
 
@@ -46,6 +49,7 @@ const SECTIONS = [
       { href: "/dispatch", label: "Dispatch", icon: ClipboardList, roles: ALL },
       { href: "/trips", label: "Trips", icon: Map, roles: ALL },
       { href: "/trips/log", label: "Log mileage", icon: ClipboardList, roles: ALL },
+      { href: "/machine-logs", label: "Machine logs", icon: Tractor, roles: ALL },
     ],
   },
   {
@@ -56,6 +60,7 @@ const SECTIONS = [
       { href: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ALL },
       { href: "/drivers/scorecards", label: "Scorecards", icon: Trophy, roles: ALL },
       { href: "/drivers/leave", label: "Leave", icon: CalendarDays, roles: ALL },
+      { href: "/password-resets", label: "Password resets", icon: KeyRound, roles: ALL },
       { href: "/handovers", label: "Handovers", icon: ArrowLeftRight, roles: ALL },
     ],
   },
@@ -87,6 +92,7 @@ const SECTIONS = [
       { href: "/repairs", label: "Repair claims", icon: Wrench, roles: ALL },
       { href: "/vehicles/lifecycle", label: "Depreciation", icon: Banknote, roles: ALL },
       { href: "/reports", label: "Reports", icon: BarChart3, roles: ["admin"] },
+      { href: "/reports/not-logging", label: "Not logging in app", icon: Smartphone, roles: ALL },
       { href: "/audit", label: "Audit log", icon: ScrollText, roles: ["admin"] },
       { href: "/admin/users", label: "Accounts", icon: UserCog, roles: ["admin"] },
       { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
@@ -99,9 +105,10 @@ interface NavLinkProps {
   label: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   active: boolean;
+  badge?: number;
 }
 
-function NavLink({ href, label, icon: Icon, active }: NavLinkProps) {
+function NavLink({ href, label, icon: Icon, active, badge = 0 }: NavLinkProps) {
   return (
     // Not prefetched. Thirty-two nav links each firing a full server render of
     // a page nobody has opened is what made a click on the admin side take
@@ -124,14 +131,17 @@ function NavLink({ href, label, icon: Icon, active }: NavLinkProps) {
         strokeWidth={active ? 2.5 : 2}
       />
       <span>{label}</span>
-      {active && (
+      {badge > 0 && (
+        <span className="ml-auto rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{badge}</span>
+      )}
+      {active && badge === 0 && (
         <span className="ml-auto h-1.5 w-1.5 rounded-full bg-orange-500 animate-pulse-ring" />
       )}
     </Link>
   );
 }
 
-export function OpsNav({ role }: { role: AppRole }) {
+export function OpsNav({ role, badges = {} }: { role: AppRole; badges?: Record<string, number> }) {
   const pathname = usePathname();
   const isActive = (href: string) => {
     // Exact-match parents that also have child routes in the nav.
@@ -154,7 +164,7 @@ export function OpsNav({ role }: { role: AppRole }) {
           </p>
           <div className="space-y-0.5">
             {section.items.map((item) => (
-              <NavLink key={item.href} {...item} active={isActive(item.href)} />
+              <NavLink key={item.href} {...item} active={isActive(item.href)} badge={badges[item.href]} />
             ))}
           </div>
         </div>

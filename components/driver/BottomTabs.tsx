@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useDriverLang } from "@/lib/i18n/driver";
 import { Home, ClipboardCheck, ArrowLeftRight, AlertOctagon, Play, Navigation } from "lucide-react";
 
 /**
@@ -13,14 +14,15 @@ import { Home, ClipboardCheck, ArrowLeftRight, AlertOctagon, Play, Navigation } 
 export function DriverBottomTabs({ activeTripId }: { activeTripId?: string | null }) {
   const pathname = usePathname();
   const onTrip = Boolean(activeTripId);
+  const { t } = useDriverLang();
 
   const left = [
-    { href: "/home", label: "Home", icon: Home },
-    { href: "/checklist", label: "Checklist", icon: ClipboardCheck },
+    { href: "/home", label: t("home"), icon: Home },
+    { href: "/checklist", label: t("checklist"), icon: ClipboardCheck },
   ];
   const right = [
-    { href: "/handover", label: "Handover", icon: ArrowLeftRight },
-    { href: "/accident/new", label: "Accident", icon: AlertOctagon },
+    { href: "/handover", label: t("handover"), icon: ArrowLeftRight },
+    { href: "/accident/new", label: t("accident"), icon: AlertOctagon },
   ];
 
   const isActive = (href: string) =>
@@ -34,7 +36,7 @@ export function DriverBottomTabs({ activeTripId }: { activeTripId?: string | nul
         {/* Centre: Start / Manage trip — emphasised but contained */}
         <Link
           href={onTrip ? `/trip/${activeTripId}` : "/trip/start"}
-          aria-label={onTrip ? "Manage current trip" : "Start trip"}
+          aria-label={onTrip ? t("manageTrip") : t("startTrip")}
           className="flex flex-col items-center justify-end gap-1 h-full pb-1.5"
         >
           <span
@@ -45,7 +47,7 @@ export function DriverBottomTabs({ activeTripId }: { activeTripId?: string | nul
             {onTrip ? <Navigation className="h-5 w-5" /> : <Play className="h-5 w-5 ml-0.5" fill="currentColor" />}
           </span>
           <span className={`text-[10px] font-bold uppercase tracking-wider ${onTrip ? "text-emerald-600" : "text-orange-600"}`}>
-            {onTrip ? "Trip" : "Start"}
+            {onTrip ? t("trip") : t("start")}
           </span>
         </Link>
 

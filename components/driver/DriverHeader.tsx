@@ -8,6 +8,8 @@ import { LogOut, Phone, IdCard, X, ShieldCheck, UserPen, ChevronRight, Building2
 import { signOut } from "@/actions/auth";
 import { flush, clearOutbox } from "@/lib/offline/outbox";
 import { Logo } from "@/components/brand/Logo";
+import { useDriverLang } from "@/lib/i18n/driver";
+import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 interface DriverHeaderProps {
@@ -40,6 +42,7 @@ export function DriverHeader({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const { t } = useDriverLang();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -94,6 +97,7 @@ export function DriverHeader({
 
           {/* Right-side actions */}
           <div className="flex items-center gap-2">
+            <LangToggle />
             <NotificationBell audience="driver" initialCount={alertCount} tone="driver" />
 
             {/* Sign out */}
@@ -101,8 +105,8 @@ export function DriverHeader({
               type="button"
               onClick={handleSignOut}
               disabled={isPending}
-              aria-label="Sign out"
-              title="Sign out"
+              aria-label={t("signOut")}
+              title={t("signOut")}
               className="h-11 w-11 rounded-2xl bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-600 active:scale-95 transition-all disabled:opacity-50"
             >
               <LogOut className="h-5 w-5" />
@@ -149,7 +153,7 @@ export function DriverHeader({
                     <div className="inline-flex items-center gap-1.5 mt-1 rounded-full bg-emerald-50 px-2.5 py-0.5">
                       <ShieldCheck className="h-3 w-3 text-emerald-600" />
                       <span className="text-[10px] uppercase tracking-[0.14em] text-emerald-700 font-bold">
-                        Active driver
+                        {t("activeDriver")}
                       </span>
                     </div>
                   </div>
@@ -189,8 +193,8 @@ export function DriverHeader({
                     <UserPen className="h-5 w-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold text-ink-900">Edit my details</span>
-                    <span className="block text-xs text-ink-500">Name, phone, licence, next of kin</span>
+                    <span className="block text-sm font-bold text-ink-900">{t("editMyDetails")}</span>
+                    <span className="block text-xs text-ink-500">{t("editMyDetailsSub")}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" />
                 </Link>
@@ -215,6 +219,8 @@ export function DriverHeader({
                   </Link>
                 )}
 
+                <div className="mt-4"><HelpContact variant="card" /></div>
+
                 {/* Sign out */}
                 <button
                   type="button"
@@ -223,7 +229,7 @@ export function DriverHeader({
                   className="mt-6 w-full h-14 rounded-2xl bg-rose-50 hover:bg-rose-100 active:bg-rose-200 border border-rose-200 text-rose-700 font-bold text-base inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                   <LogOut className="h-5 w-5" />
-                  {isPending ? "Signing out…" : "Sign out"}
+                  {isPending ? t("signingOut") : t("signOut")}
                 </button>
 
                 <div className="flex items-center justify-center gap-2 mt-5 opacity-80">

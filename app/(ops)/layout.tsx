@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { getUnresolvedAlertCount } from "@/lib/ops/alert-count";
 import { getMyDriver } from "@/lib/auth/driver";
+import { countPendingResets } from "@/lib/auth/password-reset";
 import { OpsNav } from "@/components/ops/OpsNav";
 import { OpsSidebar } from "@/components/ops/OpsSidebar";
 import { OpsTopBar } from "@/components/ops/OpsTopBar";
@@ -13,9 +14,10 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
   const profile = await requireRole("fleet_manager", "admin");
   // Both in one round trip rather than two: this layout runs on every single
   // navigation, and on every prefetch of every link on the page.
-  const [count, driver] = await Promise.all([
+  const [count, driver, pendingResets] = await Promise.all([
     getUnresolvedAlertCount(),
     getMyDriver(profile.id),
+    countPendingResets(),
   ]);
 
   return (
@@ -23,7 +25,7 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
       <div className="min-h-screen flex bg-[#f5f7fb]">
         <SidebarDrawer>
           <OpsSidebar profile={profile}>
-            <OpsNav role={profile.role} />
+            <OpsNav role={profile.role} badges={{ "/password-resets": pendingResets }} />
           </OpsSidebar>
         </SidebarDrawer>
         <div className="flex-1 flex flex-col min-w-0">

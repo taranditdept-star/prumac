@@ -62,6 +62,8 @@ export interface VehicleRow {
   home_branch: string | null;
   default_subsidiary_id: string | null;
   is_pool: boolean;
+  machine_type?: "car" | "grab_loader" | "tipper" | "excavator" | "tlb";
+  hourly_rate?: number | null;
   current_odometer_km: number;
   last_service_odometer_km: number | null;
   service_interval_km: number;

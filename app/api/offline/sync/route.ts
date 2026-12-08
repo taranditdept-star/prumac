@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth/session";
+import { createServiceClient } from "@/lib/supabase/service";
+import { checkStartReading, checkEndReading, isConfirmable, issueMessage } from "@/lib/trips/reading-checks";
+import { getLastReading, raiseStartAlert, raiseLongTripAlert } from "@/lib/trips/readings.server";
 
 /**
  * Replays one piece of work a driver did with no signal.
@@ -27,9 +30,15 @@ interface Item {
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const num = (v: unknown) => {
+  if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
+const km1 = (v: unknown) => {
+  const n = num(v);
+  return n === null || n < 0 ? null : Math.round(n * 10) / 10;
+};
+const yes = (v: unknown) => v === true || v === "true";
 
 export async function POST(req: NextRequest) {
   const profile = await requireAuth();
@@ -57,9 +66,18 @@ export async function POST(req: NextRequest) {
 
       const vehicle_id = str(p.vehicle_id);
       const driver_id = str(p.driver_id);
-      const start = num(p.start_odometer_km);
+      const start = km1(p.start_odometer_km);
       if (!vehicle_id || !driver_id || start === null) {
         return NextResponse.json({ error: "Trip is missing vehicle, driver or odometer" }, { status: 400 });
+      }
+
+      // Same reading rule as the online form: the phone asked the driver to
+      // confirm before queueing, so an unconfirmed rollback is refused here.
+      const lastKnown = await getLastReading(supabase, vehicle_id);
+      const issue = checkStartReading(start, lastKnown);
+      const confirmed = yes(p.reading_confirmed);
+      if (issue?.code === "start_below_last" && !confirmed) {
+        return NextResponse.json({ error: issueMessage(issue) }, { status: 422 });
       }
 
       const { data, error } = await app.from("trips").insert({
@@ -77,8 +95,24 @@ export async function POST(req: NextRequest) {
         status: "in_progress",
         started_at: capturedAt,
         created_by: profile.id,
+        terms_accepted_at: yes(p.terms_accepted) ? capturedAt : null,
       }).select("id").single<{ id: string }>();
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      if (error) {
+        // Two replays racing: the other one won, which is fine.
+        if (error.code === "23505") {
+          const { data: again } = await app
+            .from("trips").select("id").eq("client_ref", item.client_ref).maybeSingle<{ id: string }>();
+          if (again) return NextResponse.json({ ok: true, id: again.id, duplicate: true });
+        }
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+      await app.from("vehicles").update({ status: "on_trip" }).eq("id", vehicle_id);
+      if (lastKnown != null) {
+        await raiseStartAlert(createServiceClient(), {
+          tripId: data.id, vehicleId: vehicle_id, driverId: driver_id,
+          entered: start, lastKnown, photoPath: null, confirmedByDriver: confirmed,
+        });
+      }
       return NextResponse.json({ ok: true, id: data.id });
     }
 
@@ -93,26 +127,36 @@ export async function POST(req: NextRequest) {
       }
       if (!tripId) return NextResponse.json({ error: "That trip is not on the server yet" }, { status: 409 });
 
-      const { data: trip } = await app.from("trips").select("status")
-        .eq("id", tripId).maybeSingle<{ status: string }>();
+      const { data: trip } = await app.from("trips").select("status, start_odometer_km")
+        .eq("id", tripId).maybeSingle<{ status: string; start_odometer_km: number | null }>();
       if (!trip) return NextResponse.json({ error: "Trip not found" }, { status: 400 });
       // Already ended by an earlier replay — nothing to do.
       if (["ended", "completed"].includes(trip.status)) {
         return NextResponse.json({ ok: true, id: tripId, duplicate: true });
       }
 
-      const end = num(p.end_odometer_km);
+      const end = km1(p.end_odometer_km);
       if (end === null) return NextResponse.json({ error: "Missing closing odometer" }, { status: 400 });
+      const issue = checkEndReading(end, trip.start_odometer_km == null ? null : Number(trip.start_odometer_km));
+      if (issue && !isConfirmable(issue)) {
+        return NextResponse.json({ error: issueMessage(issue) }, { status: 422 });
+      }
 
+      // ended_at goes in with the end itself (0080) so completion and
+      // reconciliation use the time the driver actually stopped.
       const { error } = await app.rpc("fn_end_trip", {
         p_trip_id: tripId,
         p_end_odometer: end,
         p_fuel_litres: num(p.fuel_litres),
         p_fuel_amount: num(p.fuel_amount),
         p_load_count: num(p.load_count),
+        p_ended_at: capturedAt,
       });
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      await app.from("trips").update({ ended_at: capturedAt }).eq("id", tripId);
+      await app.from("trips").update({ captured_offline: true }).eq("id", tripId);
+      if (issue?.code === "long_trip") {
+        await raiseLongTripAlert(createServiceClient(), tripId, yes(p.reading_confirmed));
+      }
       return NextResponse.json({ ok: true, id: tripId });
     }
 

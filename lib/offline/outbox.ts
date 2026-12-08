@@ -40,18 +40,41 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-const uuid = () =>
-  typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+/**
+ * A real v4 UUID — the server column is uuid, so the old "time-random"
+ * fallback was rejected. randomUUID is missing on older Android WebViews and
+ * on plain-http pages, hence the getRandomValues / Math.random fallbacks.
+ */
+export function newClientRef(): string {
+  const c = typeof crypto !== "undefined" ? crypto : undefined;
+  if (c && "randomUUID" in c && typeof c.randomUUID === "function") return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === "function") c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
-/** Adds work to the queue and returns its reference. */
+/** Fired on window whenever the queue changes, so counters can refresh. */
+export const OUTBOX_EVENT = "prumac-outbox-change";
+function notify() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(OUTBOX_EVENT));
+}
+
+/**
+ * Adds work to the queue and returns its reference. Pass clientRef when the
+ * same id was already sent online (a save that timed out), so a replay is
+ * recognised as the same record.
+ */
 export async function enqueue(
   kind: OutboxKind,
   payload: Record<string, unknown>,
+  clientRef?: string,
 ): Promise<string> {
   const item: OutboxItem = {
-    client_ref: uuid(),
+    client_ref: clientRef ?? newClientRef(),
     kind,
     captured_at: new Date().toISOString(),
     payload,
@@ -65,6 +88,7 @@ export async function enqueue(
     tx.onerror = () => rej(tx.error);
   });
   db.close();
+  notify();
   return item.client_ref;
 }
 
@@ -102,6 +126,57 @@ async function recordFailure(item: OutboxItem, message: string): Promise<void> {
   db.close();
 }
 
+type Outcome = "sent" | "rejected" | "retry";
+
+async function sendOne(item: OutboxItem): Promise<Outcome> {
+  let res: Response;
+  try {
+    res = await fetch("/api/offline/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+      // A signed-out session is redirected to the login page, which answers
+      // 200 with HTML. Following it used to count as "sent" and the trip was
+      // thrown away. Refuse redirects and insist on the JSON acknowledgement.
+      redirect: "manual",
+      credentials: "same-origin",
+    });
+  } catch {
+    return "retry";                            // signal went again mid-flush
+  }
+  if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) return "retry";
+  if (res.ok) {
+    const body = (await res.json().catch(() => null)) as { ok?: boolean } | null;
+    return body?.ok ? "sent" : "retry";
+  }
+  // 4xx means the server will never accept it — a stale vehicle, a reading
+  // refused. Retrying forever would block everything behind it, so it is
+  // dropped and reported rather than jamming the queue.
+  if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+    const body = await res.text().catch(() => "");
+    await recordFailure(item, `rejected (${res.status}): ${body.slice(0, 140)}`);
+    rememberRejection(item, body);
+    return "rejected";
+  }
+  return "retry";
+}
+
+/** Last few refused items, so the phone can tell the driver what did not go. */
+const REJECTED_KEY = "prumac-outbox-rejected";
+function rememberRejection(item: OutboxItem, body: string) {
+  try {
+    let msg = body;
+    try { msg = (JSON.parse(body) as { error?: string }).error ?? body; } catch { /* text */ }
+    const list = JSON.parse(localStorage.getItem(REJECTED_KEY) ?? "[]") as unknown[];
+    list.unshift({ kind: item.kind, at: item.captured_at, error: msg.slice(0, 200) });
+    localStorage.setItem(REJECTED_KEY, JSON.stringify(list.slice(0, 5)));
+  } catch { /* storage unavailable */ }
+}
+
+export function rejectedItems(): { kind: OutboxKind; at: string; error: string }[] {
+  try { return JSON.parse(localStorage.getItem(REJECTED_KEY) ?? "[]"); } catch { return []; }
+}
+
 export interface FlushResult { sent: number; failed: number; remaining: number }
 
 /**
@@ -123,31 +198,14 @@ export async function flush(): Promise<FlushResult> {
   let failed = 0;
 
   for (const item of items) {
-    try {
-      const res = await fetch("/api/offline/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item),
-      });
-      if (res.ok) { done.push(item.client_ref); continue; }
-
-      // 4xx means the server will never accept it — a stale vehicle, a trip
-      // that no longer exists. Retrying forever would block everything behind
-      // it, so it is dropped and reported rather than jamming the queue.
-      if (res.status >= 400 && res.status < 500 && res.status !== 429) {
-        const body = await res.text().catch(() => "");
-        await recordFailure(item, `rejected (${res.status}): ${body.slice(0, 140)}`);
-        done.push(item.client_ref);
-        failed++;
-        continue;
-      }
-      break;                                   // server trouble: try again later
-    } catch {
-      break;                                   // signal went again mid-flush
-    }
+    const outcome = await sendOne(item);
+    if (outcome === "sent") { done.push(item.client_ref); continue; }
+    if (outcome === "rejected") { done.push(item.client_ref); failed++; continue; }
+    break;                                     // no signal / server trouble / signed out: later
   }
 
   await drop(done);
+  if (done.length > 0) notify();
   const left = await pending();
   return { sent: done.length - failed, failed, remaining: left.length };
 }
@@ -160,5 +218,7 @@ export async function clearOutbox(): Promise<void> {
     tx.objectStore(STORE).clear();
     await new Promise<void>((res) => { tx.oncomplete = () => res(); });
     db.close();
+    localStorage.removeItem(REJECTED_KEY);
+    notify();
   } catch { /* nothing to clear */ }
 }

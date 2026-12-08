@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CloudOff, RefreshCw, Check } from "lucide-react";
-import { flush, pending } from "@/lib/offline/outbox";
+import { flush, pending, OUTBOX_EVENT } from "@/lib/offline/outbox";
 
 /**
  * Tells a driver where their work is.
@@ -44,6 +44,9 @@ export function OfflineBar() {
     const goOffline = () => setOnline(false);
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
+    // A trip saved on the phone should show in the count straight away.
+    const changed = () => { void refresh(); };
+    window.addEventListener(OUTBOX_EVENT, changed);
 
     // Signal comes back in patches on the road, and the browser's online event
     // is optimistic — it fires on any network, not on a working one. So retry
@@ -54,6 +57,7 @@ export function OfflineBar() {
     return () => {
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
+      window.removeEventListener(OUTBOX_EVENT, changed);
       window.clearInterval(timer);
     };
   }, [refresh, sync]);

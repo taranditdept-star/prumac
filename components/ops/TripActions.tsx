@@ -9,7 +9,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { pauseTrip, resumeTrip, endTrip, completeTrip, cancelTrip, suspendTrip, unsuspendTrip } from "@/actions/trips";
+import { pauseTrip, resumeTrip, endTrip, completeTrip, cancelTrip, suspendTrip, unsuspendTrip, attachTripPhoto } from "@/actions/trips";
+import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
+import { ShareToWhatsApp, type ShareTrip } from "@/components/driver/ShareToWhatsApp";
+import { SavedOnPhoneBanner, usePendingCount } from "@/components/driver/OfflineTripCard";
+import { useReadingConfirm } from "@/components/driver/ReadingConfirm";
+import { checkEndReading, isConfirmable, issueMessage } from "@/lib/trips/reading-checks";
+import { enqueue, flush } from "@/lib/offline/outbox";
+import { rememberReading, withTimeout, looksOffline } from "@/lib/offline/local-trip";
 import type { TripStatus } from "@/types/domain";
 
 interface TripActionsProps {
@@ -17,13 +24,22 @@ interface TripActionsProps {
   status: TripStatus;
   startOdometer: number | null;
   isManager: boolean;
+  /** Driver page only: lets an end saved with no signal still show Share IN. */
+  share?: ShareTrip;
+  vehicleId?: string;
 }
 
-export function TripActions({ tripId, status, startOdometer, isManager }: TripActionsProps) {
+const END_TIMEOUT_MS = 20_000;
+
+export function TripActions({ tripId, status, startOdometer, isManager, share, vehicleId }: TripActionsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showEndForm, setShowEndForm] = useState(false);
   const [showCancelForm, setShowCancelForm] = useState(false);
+  const [endPhoto, setEndPhoto] = useState<File | null>(null);
+  const [offlineEnd, setOfflineEnd] = useState<{ km: number; at: string } | null>(null);
+  const { ask, dialog } = useReadingConfirm();
+  const queued = usePendingCount();
 
   function call(fn: () => Promise<unknown>) {
     startTransition(async () => {
@@ -46,7 +62,61 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.set("trip_id", tripId);
-    call(() => endTrip(fd));
+    const km = Math.round(Number(fd.get("end_odometer_km")) * 10) / 10;
+    if (!Number.isFinite(km) || km < 0 || String(fd.get("end_odometer_km") ?? "") === "") {
+      toast.error("Enter the end reading.");
+      return;
+    }
+    fd.set("end_odometer_km", String(km));
+    startTransition(async () => {
+      const issue = checkEndReading(km, startOdometer == null ? null : Number(startOdometer));
+      let confirmed = false;
+      if (issue) {
+        confirmed = await ask(issueMessage(issue), isConfirmable(issue));
+        if (!confirmed) return;
+      }
+      fd.set("reading_confirmed", confirmed ? "true" : "false");
+
+      const goOffline = async () => {
+        const payload: Record<string, unknown> = { trip_id: tripId };
+        fd.forEach((v, k) => { if (typeof v === "string" && v !== "") payload[k] = v; });
+        await enqueue("trip_end", payload);
+        if (vehicleId) rememberReading(vehicleId, km);
+        setOfflineEnd({ km, at: new Date().toISOString() });
+        setShowEndForm(false);
+        window.scrollTo({ top: 0 });
+        toast.success("Saved on phone – will send when online");
+        void flush();
+      };
+
+      if (navigator.onLine === false) return goOffline();
+      let r: Awaited<ReturnType<typeof endTrip>> | "timeout";
+      try {
+        r = await withTimeout(endTrip(fd), END_TIMEOUT_MS);
+      } catch (err) {
+        if (looksOffline(err)) return goOffline();
+        toast.error(err instanceof Error ? err.message : "Could not end the trip");
+        return;
+      }
+      // A late success is harmless: the replay sees the trip already ended.
+      if (r === "timeout") return goOffline();
+      if ("error" in r) { toast.error(r.error); return; }
+
+      if (vehicleId) rememberReading(vehicleId, km);
+      if (endPhoto) {
+        const pf = new FormData();
+        pf.set("trip_id", tripId);
+        pf.set("which", "end");
+        pf.set("photo", endPhoto);
+        attachTripPhoto(pf).catch(() => { /* trip ended without photo */ });
+      }
+      sessionStorage.removeItem("end-odometer-photo");
+      setShowEndForm(false);
+      toast.success("Trip ended — share it on WhatsApp");
+      router.refresh();
+      // The Share IN button sits at the top of the trip page.
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
   }
 
   function handleCancel(e: React.FormEvent<HTMLFormElement>) {
@@ -54,6 +124,19 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
     const fd = new FormData(e.currentTarget);
     fd.set("trip_id", tripId);
     call(() => cancelTrip(fd));
+  }
+
+  if (offlineEnd && !isManager) {
+    return (
+      <div className="space-y-4">
+        <SavedOnPhoneBanner count={queued} />
+        {share && (
+          <ShareToWhatsApp
+            trip={{ ...share, direction: "IN", endKm: offlineEnd.km, loggedAt: offlineEnd.at }}
+          />
+        )}
+      </div>
+    );
   }
 
   if (status === "completed" || status === "cancelled") {
@@ -82,6 +165,7 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
 
   return (
     <div className="rounded-2xl bg-white border border-ink-200/70 p-6 space-y-3">
+      {dialog}
       <h2 className="text-base font-bold text-ink-900 mb-2">Actions</h2>
 
       {/* In progress: pause / end / cancel */}
@@ -91,7 +175,7 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
             type="button"
             onClick={() => call(() => pauseTrip(tripId))}
             disabled={isPending}
-            className="w-full h-11 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            className="w-full min-h-12 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
           >
             <Pause className="h-4 w-4" /> Pause trip
           </button>
@@ -99,7 +183,7 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
             type="button"
             onClick={() => setShowEndForm(!showEndForm)}
             disabled={isPending}
-            className="w-full h-11 rounded-xl bg-violet-500 hover:bg-violet-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-violet-500/30 transition-all disabled:opacity-50"
+            className="w-full min-h-14 rounded-xl bg-violet-500 hover:bg-violet-600 text-white text-lg font-bold inline-flex items-center justify-center gap-2 shadow-sm shadow-violet-500/30 transition-all disabled:opacity-50"
           >
             <Square className="h-4 w-4" /> End trip
           </button>
@@ -123,7 +207,7 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
             type="button"
             onClick={() => call(() => resumeTrip(tripId))}
             disabled={isPending}
-            className="w-full h-11 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-sky-500/30 transition-all disabled:opacity-50"
+            className="w-full min-h-12 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-base font-semibold inline-flex items-center justify-center gap-2 shadow-sm shadow-sky-500/30 transition-all disabled:opacity-50"
           >
             <Play className="h-4 w-4" /> Resume trip
           </button>
@@ -131,7 +215,7 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
             type="button"
             onClick={() => setShowEndForm(!showEndForm)}
             disabled={isPending}
-            className="w-full h-11 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-700 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            className="w-full min-h-14 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-700 text-lg font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
           >
             <Square className="h-4 w-4" /> End trip
           </button>
@@ -187,56 +271,68 @@ export function TripActions({ tripId, status, startOdometer, isManager }: TripAc
         </div>
       )}
 
-      {/* End trip form */}
+      {/* End trip form — just the reading; photo and extras are optional. */}
       {showEndForm && (
         <form onSubmit={handleEnd} className="mt-4 pt-4 border-t border-ink-100 space-y-3">
-          <div>
-            <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-              End odometer (km) *
-            </Label>
-            <Input
-              name="end_odometer_km"
-              type="number"
-              inputMode="decimal"
-              step={0.1}
-              min={startOdometer ?? 0}
-              defaultValue={startOdometer ?? undefined}
-              required
-              className="mt-1 font-plate"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-                Fuel uplift (L)
-              </Label>
-              <Input name="fuel_litres" type="number" step="0.1" min={0} className="mt-1 font-plate" />
+          <label htmlFor="end-km" className="block text-base font-bold text-ink-800">
+            End reading (km)
+          </label>
+          <input
+            id="end-km"
+            name="end_odometer_km"
+            type="number"
+            inputMode="decimal"
+            step={0.1}
+            min={0}
+            required
+            autoFocus
+            placeholder={startOdometer != null ? String(startOdometer) : undefined}
+            className="h-16 w-full rounded-xl border border-violet-200 bg-white text-center text-3xl font-plate font-bold tabular"
+          />
+          {startOdometer != null && (
+            <p className="text-sm text-ink-500 text-center">Started at {startOdometer.toLocaleString("en-GB", { maximumFractionDigits: 1 })} km</p>
+          )}
+          <details className="rounded-xl border border-ink-200" open={!!endPhoto}>
+            <summary className="min-h-12 px-3 flex items-center text-base font-semibold text-ink-700 cursor-pointer list-none">
+              {endPhoto ? "Odometer photo added" : "Add photo (recommended)"}
+            </summary>
+            <div className="px-3 pb-3">
+              <SinglePhotoInput onFileChange={setEndPhoto} label="odometer" persistKey="end-odometer-photo" cameraOnly />
             </div>
-            <div>
-              <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-                Fuel cost
-              </Label>
-              <Input name="fuel_amount" type="number" step="0.01" min={0} className="mt-1 font-plate" />
+          </details>
+          <details className="rounded-xl border border-ink-200">
+            <summary className="min-h-12 px-3 flex items-center text-base font-semibold text-ink-700 cursor-pointer list-none">
+              More: fuel, loads (optional)
+            </summary>
+            <div className="px-3 pb-3 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">Fuel uplift (L)</Label>
+                  <Input name="fuel_litres" type="number" step="0.1" min={0} className="mt-1 h-12 font-plate" />
+                </div>
+                <div>
+                  <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">Fuel cost</Label>
+                  <Input name="fuel_amount" type="number" step="0.01" min={0} className="mt-1 h-12 font-plate" />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">Loads carried</Label>
+                <Input name="load_count" type="number" step="1" min={0} placeholder="For per-load billing" className="mt-1 h-12 font-plate" />
+              </div>
             </div>
-          </div>
-          <div>
-            <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-              Loads carried
-            </Label>
-            <Input name="load_count" type="number" step="1" min={0} placeholder="For grabber / per-load billing" className="mt-1 font-plate" />
-          </div>
+          </details>
           <div className="flex gap-2">
             <Button
               type="submit"
               disabled={isPending}
-              className="flex-1 bg-violet-500 hover:bg-violet-600 text-white"
+              className="flex-1 min-h-14 text-lg font-bold bg-violet-500 hover:bg-violet-600 text-white"
             >
-              {isPending ? "Ending…" : "Confirm end"}
+              {isPending ? "Ending…" : "Save end"}
             </Button>
             <button
               type="button"
               onClick={() => setShowEndForm(false)}
-              className="px-4 text-sm text-ink-500 hover:text-ink-900"
+              className="min-h-14 px-4 text-base text-ink-500 hover:text-ink-900"
             >
               Cancel
             </button>

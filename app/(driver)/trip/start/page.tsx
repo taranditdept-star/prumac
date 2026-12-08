@@ -77,8 +77,18 @@ export default async function DriverStartTripPage() {
 
   // Merge assigned + pool, de-duplicated (a driver could hold a pool car too).
   const seen = new Set<string>();
-  const vehicles = [...(assignments ?? []).map((a) => a.vehicles), ...(poolVehicles ?? [])]
+  const merged = [...(assignments ?? []).map((a) => a.vehicles), ...(poolVehicles ?? [])]
     .filter((v): v is AssignedVehicle => v != null && !seen.has(v.id) && !!seen.add(v.id));
+
+  // Prefill from the newest reading: the vehicle's odometer or the last ended
+  // trip, whichever is higher (fn_vehicle_last_reading, migration 0080).
+  const vehicles = await Promise.all(
+    merged.map(async (v) => {
+      const { data } = await supabase.schema("app").rpc("fn_vehicle_last_reading", { p_vehicle_id: v.id });
+      const n = Number(data ?? v.current_odometer_km);
+      return { ...v, current_odometer_km: Number.isFinite(n) ? n : Number(v.current_odometer_km) || 0 };
+    }),
+  );
 
   return (
     <div className="p-4 pt-6 space-y-5">
@@ -123,6 +133,7 @@ export default async function DriverStartTripPage() {
           subsidiaries={subsidiaryOptions}
           agreement={agreement ?? null}
           busy={busy}
+          driverName={profile.full_name ?? "Driver"}
         />
       )}
     </div>

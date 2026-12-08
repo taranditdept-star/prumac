@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Gauge, LockKeyhole } from "lucide-react";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { DriverStartTripForm } from "./DriverStartTripForm";
+import { OfflineTripCard } from "./OfflineTripCard";
+import { loadLocalTrip, type LocalTrip } from "@/lib/offline/local-trip";
+import { formatKm } from "@/lib/validation/odometer";
 import type { CountryCode } from "@/types/domain";
 
 export interface AssignedVehicle {
@@ -28,15 +31,30 @@ interface Props {
    * open trip".
    */
   busy?: Record<string, string>;
+  /** Shown on the WhatsApp post when the trip was saved offline. */
+  driverName?: string;
 }
 
-export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, busy = {} }: Props) {
+export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, busy = {}, driverName = "Driver" }: Props) {
+  // A trip started with no signal lives on this phone until it syncs; show it
+  // instead of a fresh form so the driver can share and end it.
+  const [localTrip, setLocalTrip] = useState<LocalTrip | null>(null);
+  useEffect(() => {
+    const t = loadLocalTrip();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (t && t.driver_id === driverId) setLocalTrip(t);
+  }, [driverId]);
+
   const free = vehicles.filter((v) => !busy[v.id]);
   const [selectedId, setSelectedId] = useState<string | null>(
     free.length === 1 ? free[0].id : null,
   );
   const selected = free.find((v) => v.id === selectedId) ?? null;
   const multiple = vehicles.length > 1;
+
+  if (localTrip) {
+    return <OfflineTripCard trip={localTrip} driverName={driverName} onDone={() => setLocalTrip(null)} />;
+  }
 
   return (
     <div className="space-y-5">
@@ -64,7 +82,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
                   type="button"
                   disabled={Boolean(takenBy)}
                   onClick={() => setSelectedId(v.id)}
-                  className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                  className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
                     takenBy
                       ? "border-ink-200/70 bg-ink-50 opacity-70 cursor-not-allowed"
                       : active
@@ -85,7 +103,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
                     ) : (
                       <p className="text-xs text-ink-500 font-plate inline-flex items-center gap-1">
                         <Gauge className="h-3 w-3" />
-                        {v.current_odometer_km.toLocaleString()} km
+                        {formatKm(v.current_odometer_km)} km
                       </p>
                     )}
                   </div>
@@ -108,7 +126,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
                 {selected.make} {selected.model}
               </p>
               <p className="text-xs text-ink-500 font-plate">
-                {selected.current_odometer_km.toLocaleString()} km
+                {formatKm(selected.current_odometer_km)} km
               </p>
             </div>
           </div>
@@ -120,9 +138,12 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
           key={selected.id}
           vehicleId={selected.id}
           driverId={driverId}
+          plate={selected.plate_number}
+          vehicleName={`${selected.make ?? ""} ${selected.model ?? ""}`.trim() || null}
+          onSavedOffline={setLocalTrip}
           subsidiaries={subsidiaries}
           defaultSubsidiaryId={selected.default_subsidiary_id}
-          currentOdometer={selected.current_odometer_km}
+          currentOdometer={Number(selected.current_odometer_km) || 0}
           agreement={agreement}
         />
       ) : (

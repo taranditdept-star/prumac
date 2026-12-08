@@ -3,6 +3,11 @@ import { TRIP_PURPOSE_VALUES, PURPOSE_DETAIL_MAX } from "@/lib/trip-purposes";
 import { odometerKm, odometerKmOptional } from "./odometer";
 import { uuid } from "./uuid";
 
+/** FormData sends "true"/"on"; anything else is false. */
+const flag = z
+  .union([z.boolean(), z.string(), z.null(), z.undefined()])
+  .transform((v) => v === true || v === "true" || v === "on");
+
 
 export const tripStartSchema = z.object({
   vehicle_id: uuid(),
@@ -14,6 +19,10 @@ export const tripStartSchema = z.object({
   origin_label: z.string().max(120).nullable().optional(),
   destination_label: z.string().max(120).nullable().optional(),
   start_odometer_km: odometerKm(),
+  /** Driver accepted the "reading looks wrong" warning on the phone. */
+  reading_confirmed: flag,
+  /** Phone-generated id, so an online save and a queued replay are one trip. */
+  client_ref: uuid().nullable().optional(),
 });
 
 export const tripEndSchema = z.object({
@@ -22,6 +31,7 @@ export const tripEndSchema = z.object({
   fuel_litres: z.coerce.number().min(0).max(2000).optional().nullable(),
   fuel_amount: z.coerce.number().min(0).max(100000).optional().nullable(),
   load_count: z.coerce.number().int().min(0).max(1000).optional().nullable(),
+  reading_confirmed: flag,
 });
 
 export const tripCancelSchema = z.object({

@@ -6,16 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireAuth, requireRole } from "@/lib/auth/session";
 import { isDrivingSelf } from "@/lib/auth/driver";
-import { getOdometerJumpThreshold } from "@/lib/settings";
 import {
   tripStartSchema,
   tripEndSchema,
   tripCancelSchema,
   tripEditSchema,
 } from "@/lib/validation/trip";
+import { checkStartReading, checkEndReading, isConfirmable, issueMessage } from "@/lib/trips/reading-checks";
+import { getLastReading, storeTripPhoto, raiseStartAlert, raiseLongTripAlert } from "@/lib/trips/readings.server";
 
 export type ActionResult<T = void> =
-  | { error: string }
+  | { error: string; needsConfirm?: boolean }
   | { success: true; data?: T }
   | { redirectTo: string };
 
@@ -25,7 +26,12 @@ export type ActionResult<T = void> =
 // via Settings (app_settings) — see getOdometerJumpThreshold().
 
 // ───────────────────────────────────────────────────────────────────────────
-// START trip — driver picks vehicle, captures odometer, begins
+// START trip — driver picks vehicle, captures odometer, begins.
+//
+// Saving the trip never waits on the photo: the phone sends the reading first
+// and attaches the photo afterwards (attachTripPhoto), so a slow or failed
+// upload on patchy data cannot lose the trip. A photo in the FormData is still
+// accepted for the office form.
 // ───────────────────────────────────────────────────────────────────────────
 export async function startTrip(formData: FormData): Promise<ActionResult<{ id: string }>> {
   const profile = await requireAuth();
@@ -40,33 +46,34 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
     origin_label: formData.get("origin_label") || null,
     destination_label: formData.get("destination_label") || null,
     start_odometer_km: formData.get("start_odometer_km"),
+    reading_confirmed: formData.get("reading_confirmed"),
+    client_ref: formData.get("client_ref") || null,
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   // Is this person about to drive, or dispatching someone else from the office?
-  //
-  // That is what the odometer photo, the vehicle-use terms and the daily
-  // checklist actually depend on — not the caller's role. Keying them off
-  // role === "driver" was wrong in both directions: an administrator who also
-  // drives skipped every control, and an admin dispatching a trip to their own
-  // driver record skipped them too.
+  // The terms and the daily checklist depend on that, not on the caller's role.
   const drivingSelf = await isDrivingSelf(profile.id, parsed.data.driver_id);
 
-  // Odometer photo is mandatory for the person at the wheel — it is the
-  // tamper-proof evidence that the entered start reading is genuine. Office
-  // dispatch isn't at the vehicle, so it stays optional there.
   const photoEntry = formData.get("start_odometer_photo");
   const photo = photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
-  if (!photo && drivingSelf) {
-    return { error: "A photo of the odometer is required to start a trip." };
-  }
 
   const supabase = await createClient();
   const nowIso = new Date().toISOString();
 
-  // Drivers must accept the active vehicle-use agreement before a trip starts.
-  // We resolve the active version server-side and record which one was accepted,
-  // rather than trusting a client-sent id.
+  // A retry of a save that already landed (slow network, double tap): return it.
+  if (parsed.data.client_ref) {
+    const { data: existing } = await supabase
+      .schema("app")
+      .from("trips")
+      .select("id")
+      .eq("client_ref", parsed.data.client_ref)
+      .maybeSingle<{ id: string }>();
+    if (existing) {
+      return { redirectTo: drivingSelf ? `/trip/${existing.id}` : `/trips/${existing.id}` };
+    }
+  }
+
   const { data: agreement } = await supabase
     .schema("app")
     .from("agreements")
@@ -81,9 +88,6 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
     return { error: "You must accept the vehicle-use terms before starting a trip." };
   }
 
-  // A vehicle checklist is required once per day before driving (the person
-  // driving only; office dispatch is exempt). One daily_checklist for this
-  // vehicle completed today covers all of that day's trips.
   if (drivingSelf) {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -103,19 +107,26 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
     }
   }
 
-  // Last known reading for this vehicle — used to detect a rolled-back or
-  // implausibly-jumped start odometer.
-  const { data: vehicle } = await supabase
-    .schema("app")
-    .from("vehicles")
-    .select("current_odometer_km, default_subsidiary_id")
-    .eq("id", parsed.data.vehicle_id)
-    .single<{ current_odometer_km: number; default_subsidiary_id: string | null }>();
-  const lastKnown = vehicle?.current_odometer_km ?? null;
+  const [{ data: vehicle }, lastKnown] = await Promise.all([
+    supabase
+      .schema("app")
+      .from("vehicles")
+      .select("default_subsidiary_id")
+      .eq("id", parsed.data.vehicle_id)
+      .single<{ default_subsidiary_id: string | null }>(),
+    getLastReading(supabase, parsed.data.vehicle_id),
+  ]);
 
-  // The person driving must not be able to bill a trip to an arbitrary
-  // subsidiary: derive it from the vehicle's owner. Office dispatch keeps the
-  // value it chose.
+  // Reading check. A start below the last end is blocked unless the driver
+  // accepted the warning; the office dispatching from a desk is trusted (it
+  // still raises the alert below).
+  const entered = parsed.data.start_odometer_km;
+  const issue = checkStartReading(entered, lastKnown);
+  const confirmed = parsed.data.reading_confirmed || !drivingSelf;
+  if (issue && !confirmed) {
+    return { error: issueMessage(issue), needsConfirm: true };
+  }
+
   const effectiveSubsidiaryId =
     drivingSelf
       ? vehicle?.default_subsidiary_id ?? parsed.data.subsidiary_id
@@ -133,10 +144,11 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
       route_description: parsed.data.route_description,
       origin_label: parsed.data.origin_label,
       destination_label: parsed.data.destination_label,
-      start_odometer_km: parsed.data.start_odometer_km,
+      start_odometer_km: entered,
       status: "in_progress",
       started_at: nowIso,
       created_by: profile.id,
+      client_ref: parsed.data.client_ref ?? null,
       terms_agreement_id: termsAccepted ? (agreement?.id ?? null) : null,
       terms_accepted_at: termsAccepted ? nowIso : null,
     })
@@ -150,55 +162,22 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
     return { error: error.message };
   }
 
-  // Upload the odometer photo (when provided) and record its storage key.
   const service = createServiceClient();
   let photoPath: string | null = null;
-  if (photo) {
-    const ext = photo.name.split(".").pop()?.toLowerCase() ?? "jpg";
-    const path = `trip/${data.id}/start-odometer.${ext}`;
-    const { error: upErr } = await service.storage
-      .from("photos")
-      .upload(path, photo, { upsert: true, contentType: photo.type });
-    if (!upErr) {
-      photoPath = path;
-      await supabase
-        .schema("app")
-        .from("trips")
-        .update({ start_odometer_photo_path: path })
-        .eq("id", data.id);
-    }
-  }
+  if (photo) photoPath = await storeTripPhoto(data.id, "start", photo);
 
-  // Tamper detection — flag a rollback or implausible jump for manager review.
   if (lastKnown != null) {
-    const entered = parsed.data.start_odometer_km;
-    const delta = entered - lastKnown;
-    const isRollback = delta < 0;
-    const isJump = delta > (await getOdometerJumpThreshold());
-    if (isRollback || isJump) {
-      await service.schema("app").from("alerts").insert({
-        kind: "odometer_mismatch",
-        severity: isRollback ? "critical" : "warning",
-        vehicle_id: parsed.data.vehicle_id,
-        driver_id: parsed.data.driver_id,
-        trip_id: data.id,
-        title: isRollback
-          ? "Odometer rolled back at trip start"
-          : "Odometer jumped at trip start",
-        body: `Entered ${entered.toLocaleString()} km vs last known ${lastKnown.toLocaleString()} km (${
-          delta >= 0 ? "+" : ""
-        }${delta.toLocaleString()} km).`,
-        payload: {
-          entered_km: entered,
-          last_known_km: lastKnown,
-          delta_km: delta,
-          photo_path: photoPath,
-        },
-      });
-    }
+    await raiseStartAlert(service, {
+      tripId: data.id,
+      vehicleId: parsed.data.vehicle_id,
+      driverId: parsed.data.driver_id,
+      entered,
+      lastKnown,
+      photoPath,
+      confirmedByDriver: parsed.data.reading_confirmed,
+    });
   }
 
-  // Update vehicle status to on_trip
   await supabase
     .schema("app")
     .from("vehicles")
@@ -209,7 +188,29 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
   revalidatePath("/home");
   revalidatePath("/live");
   revalidatePath("/live/map");
-  return { redirectTo: `/trips/${data.id}` };
+  // The driver lands on their own trip page, where the WhatsApp share sits on top.
+  return { redirectTo: drivingSelf ? `/trip/${data.id}` : `/trips/${data.id}` };
+}
+
+/**
+ * Attaches an odometer photo to a trip after it has been saved. Called in the
+ * background by the phone; failure only means the trip has no photo.
+ */
+export async function attachTripPhoto(formData: FormData): Promise<ActionResult> {
+  await requireAuth();
+  const tripId = String(formData.get("trip_id") ?? "");
+  const which = formData.get("which") === "end" ? "end" : "start";
+  const photo = formData.get("photo");
+  if (!/^[0-9a-f-]{36}$/i.test(tripId) || !(photo instanceof File) || photo.size === 0) {
+    return { error: "Nothing to attach" };
+  }
+  if (photo.size > 8_000_000) return { error: "Photo too large" };
+  // RLS decides whether this caller may see the trip at all.
+  const supabase = await createClient();
+  const { data: trip } = await supabase.schema("app").from("trips").select("id").eq("id", tripId).maybeSingle();
+  if (!trip) return { error: "Trip not found" };
+  const path = await storeTripPhoto(tripId, which, photo);
+  return path ? { success: true } : { error: "Photo upload failed" };
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -258,14 +259,24 @@ export async function endTrip(formData: FormData): Promise<ActionResult> {
     fuel_litres: formData.get("fuel_litres") || null,
     fuel_amount: formData.get("fuel_amount") || null,
     load_count: formData.get("load_count") || null,
+    reading_confirmed: formData.get("reading_confirmed"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
 
-  // One atomic RPC does end → complete → free vehicle → reconcile. This
-  // replaces the old two-call sequence that could strand a trip (and its
-  // vehicle) in 'ended' if the network dropped between the writes.
+  // End below start is always refused (the RPC refuses it too, in less plain words).
+  const { data: current } = await supabase
+    .schema("app")
+    .from("trips")
+    .select("start_odometer_km")
+    .eq("id", parsed.data.trip_id)
+    .maybeSingle<{ start_odometer_km: number | null }>();
+  const startKm = current?.start_odometer_km == null ? null : Number(current.start_odometer_km);
+  const issue = checkEndReading(parsed.data.end_odometer_km, startKm);
+  if (issue && !isConfirmable(issue)) return { error: issueMessage(issue) };
+
+  // One atomic RPC does end → complete → free vehicle → reconcile.
   const { error } = await supabase.schema("app").rpc("fn_end_trip", {
     p_trip_id: parsed.data.trip_id,
     p_end_odometer: parsed.data.end_odometer_km,
@@ -276,7 +287,16 @@ export async function endTrip(formData: FormData): Promise<ActionResult> {
 
   if (error) return { error: error.message };
 
+  const photoEntry = formData.get("end_odometer_photo");
+  if (photoEntry instanceof File && photoEntry.size > 0) {
+    await storeTripPhoto(parsed.data.trip_id, "end", photoEntry);
+  }
+  if (issue?.code === "long_trip") {
+    await raiseLongTripAlert(createServiceClient(), parsed.data.trip_id, parsed.data.reading_confirmed);
+  }
+
   revalidatePath(`/trips/${parsed.data.trip_id}`);
+  revalidatePath(`/trip/${parsed.data.trip_id}`);
   revalidatePath("/trips");
   revalidatePath("/home");
   revalidatePath("/live");

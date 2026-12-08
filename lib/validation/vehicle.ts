@@ -46,6 +46,8 @@ export const vehicleSchema = z.object({
   fuel_tank_litres: z.number().positive().nullable().optional(),
   status: z.enum(VEHICLE_STATUSES).default("available"),
   is_pool: z.boolean().optional().default(false),
+  machine_type: z.enum(["car", "grab_loader", "tipper", "excavator", "tlb"]).default("car"),
+  hourly_rate: z.number().min(0).nullable().optional(),
   home_branch: z.string().max(60).nullable().optional(),
   default_subsidiary_id: uuid().nullable().optional(),
   current_odometer_km: odometerKm().default(0),

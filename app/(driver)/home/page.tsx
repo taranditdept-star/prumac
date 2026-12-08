@@ -8,6 +8,9 @@ import { createClient } from "@/lib/supabase/server";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
 import { AttendanceBanner } from "@/components/attendance/AttendanceBanner";
+import { getDriverT } from "@/lib/i18n/driver-server";
+import type { DriverKey } from "@/lib/i18n/driver-dict";
+import { HelpContact } from "@/components/driver/HelpContact";
 import type { CountryCode, TripStatus } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +25,8 @@ interface ActiveTrip {
   started_at: string | null;
   vehicles: { plate_number: string; plate_country: CountryCode; make: string; model: string } | null;
 }
+
+type T = (key: DriverKey) => string;
 
 interface AssignmentInfo {
   vehicles: {
@@ -56,6 +61,7 @@ function duration(start: string | null): string {
 export default async function DriverHomePage() {
   const profile = await requireAuth();
   const supabase = await createClient();
+  const t = await getDriverT();
 
   let activeTrip: ActiveTrip | null = null;
   let assignment: AssignmentInfo | null = null;
@@ -140,6 +146,23 @@ export default async function DriverHomePage() {
       {/* Daily attendance check-in — top of the home screen */}
       <AttendanceBanner />
 
+      {/* Open-trip reminder — red banner while a trip is still running */}
+      {activeTrip && (activeTrip.status === "in_progress" || activeTrip.status === "paused") && (
+        <Link
+          prefetch={false}
+          href={`/trip/${activeTrip.id}`}
+          className="flex items-center gap-3 rounded-2xl bg-rose-600 p-4 text-white active:scale-[0.99] transition-transform"
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-extrabold uppercase tracking-wide">
+              {t("openTrip")}{activeTrip.vehicles ? ` · ${activeTrip.vehicles.plate_number}` : ""}
+            </p>
+            <p className="text-[13px] text-white/90">{t("openTripBanner")}</p>
+          </div>
+          <span className="shrink-0 rounded-xl bg-white px-3 py-2 text-sm font-bold text-rose-700">{t("endTrip")}</span>
+        </Link>
+      )}
+
       {/* Pending takeover banner */}
       {pendingTakeovers > 0 && (
         <Link
@@ -161,22 +184,22 @@ export default async function DriverHomePage() {
 
       {/* Hero card — active trip OR ready to roll */}
       {activeTrip ? (
-        <ActiveTripHero trip={activeTrip} />
+        <ActiveTripHero trip={activeTrip} t={t} />
       ) : (
-        <ReadyToRollHero assignment={assignment} assignedCount={assignedCount} />
+        <ReadyToRollHero assignment={assignment} assignedCount={assignedCount} t={t} />
       )}
 
       {/* Stats strip */}
       <section className="grid grid-cols-2 gap-3">
         <MiniStat
           icon={Activity}
-          label="Lifetime trips"
+          label={t("lifetimeTrips")}
           value={stats.trips.toLocaleString()}
           tone="sky"
         />
         <MiniStat
           icon={Gauge}
-          label="Total km driven"
+          label={t("totalKm")}
           value={stats.totalKm.toLocaleString()}
           tone="violet"
         />
@@ -185,13 +208,25 @@ export default async function DriverHomePage() {
       {/* Quick actions — the things a driver does on a trip */}
       <section>
         <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">
-          Quick actions
+          {t("quickActions")}
         </p>
         <div className="grid grid-cols-2 gap-3">
-          <ActionCard href="/checklist" icon={ClipboardCheck} tone="emerald" title="Vehicle checklist" subtitle="Inspect & rate condition" />
-          <ActionCard href="/handover" icon={ArrowLeftRight} tone="orange" title="Handover" subtitle="Pass or take a vehicle" />
-          <ActionCard href="/fault/new" icon={ClipboardList} tone="amber" title="Report fault" subtitle="Mechanical issue" />
-          <ActionCard href="/accident/new" icon={AlertOctagon} tone="rose" title="Report accident" subtitle="Incident / collision" />
+          <ActionCard href="/checklist" icon={ClipboardCheck} tone="emerald" title={t("vehicleChecklist")} subtitle={t("vehicleChecklistSub")} />
+          <ActionCard href="/handover" icon={ArrowLeftRight} tone="orange" title={t("handover")} subtitle={t("handoverSub")} />
+          <ActionCard href="/fault/new" icon={ClipboardList} tone="amber" title={t("reportFault")} subtitle={t("reportFaultSub")} />
+          <ActionCard href="/accident/new" icon={AlertOctagon} tone="rose" title={t("reportAccident")} subtitle={t("reportAccidentSub")} />
+          {/* Machine daily log book (grab loaders, tippers, TLB, excavator) */}
+          <Link
+            href="/machine"
+            className="col-span-2 rounded-3xl bg-amber-500 text-white p-4 active:scale-[0.98] transition-all flex items-center gap-4 shadow-[0_8px_20px_-8px_rgba(245,158,11,0.7)]"
+          >
+            <span className="text-3xl leading-none">🚜</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-base font-bold">Machine daily log</span>
+              <span className="block text-xs text-white/85">Grabber, tipper, TLB, excavator</span>
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0" />
+          </Link>
           {/* Repair spans the full width */}
           <Link
             href="/repair/new"
@@ -202,8 +237,8 @@ export default async function DriverHomePage() {
               <Wrench className="h-6 w-6 text-violet-600" />
             </div>
             <div className="relative flex-1 min-w-0">
-              <p className="text-sm font-bold text-ink-900">Log a repair</p>
-              <p className="text-[11px] text-ink-500 mt-0.5">Upload a receipt for reimbursement</p>
+              <p className="text-sm font-bold text-ink-900">{t("logRepair")}</p>
+              <p className="text-[11px] text-ink-500 mt-0.5">{t("logRepairSub")}</p>
             </div>
             <ChevronRight className="relative h-4 w-4 text-ink-300 shrink-0" />
           </Link>
@@ -212,10 +247,10 @@ export default async function DriverHomePage() {
 
       {/* You — personal */}
       <section>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">You</p>
+        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">{t("you")}</p>
         <div className="grid grid-cols-2 gap-3">
-          <ActionCard href="/scorecard" icon={Award} tone="emerald" title="My scorecard" subtitle="Safety rating" />
-          <ActionCard href="/leave" icon={CalendarDays} tone="sky" title="My leave" subtitle="Request time off" />
+          <ActionCard href="/scorecard" icon={Award} tone="emerald" title={t("myScorecard")} subtitle={t("myScorecardSub")} />
+          <ActionCard href="/leave" icon={CalendarDays} tone="sky" title={t("myLeave")} subtitle={t("myLeaveSub")} />
         </div>
       </section>
 
@@ -223,11 +258,11 @@ export default async function DriverHomePage() {
       <section>
         <div className="flex items-center justify-between mb-3 px-1">
           <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
-            Recent trips
+            {t("recentTrips")}
           </p>
           {recent.length > 0 && (
             <Link href="/history" className="text-xs font-bold text-orange-600">
-              View all
+              {t("viewAll")}
             </Link>
           )}
         </div>
@@ -236,9 +271,9 @@ export default async function DriverHomePage() {
             <div className="inline-flex h-12 w-12 rounded-2xl bg-ink-100 items-center justify-center mb-2">
               <Clock className="h-5 w-5 text-ink-400" />
             </div>
-            <p className="text-sm text-ink-700 font-semibold">No completed trips yet</p>
+            <p className="text-sm text-ink-700 font-semibold">{t("noTripsYet")}</p>
             <p className="text-[11px] text-ink-500 mt-0.5">
-              Hit Start Trip below to log your first one
+              {t("noTripsYetSub")}
             </p>
           </div>
         ) : (
@@ -281,11 +316,13 @@ export default async function DriverHomePage() {
           </div>
         )}
       </section>
+
+      <HelpContact />
     </div>
   );
 }
 
-function ActiveTripHero({ trip }: { trip: ActiveTrip }) {
+function ActiveTripHero({ trip, t }: { trip: ActiveTrip; t: T }) {
   return (
     <Link prefetch={false} href={`/trip/${trip.id}`} className="block active:scale-[0.99] transition-transform">
       <div className="relative rounded-[28px] bg-gradient-to-br from-ink-950 via-ink-900 to-ink-800 p-6 overflow-hidden">
@@ -307,7 +344,7 @@ function ActiveTripHero({ trip }: { trip: ActiveTrip }) {
           </div>
 
           <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
-            Currently on a trip
+            {t("currentlyOnTrip")}
           </p>
           <p className="text-2xl font-bold text-white mt-1 leading-tight">
             {trip.route_description ||
@@ -337,7 +374,7 @@ function ActiveTripHero({ trip }: { trip: ActiveTrip }) {
             )}
             <div className="text-right shrink-0">
               <p className="text-[10px] uppercase tracking-[0.14em] text-slate-400 font-bold">
-                Duration
+                {t("duration")}
               </p>
               <p className="text-2xl font-bold text-white tabular font-plate">
                 {duration(trip.started_at)}
@@ -347,7 +384,7 @@ function ActiveTripHero({ trip }: { trip: ActiveTrip }) {
 
           {/* CTA */}
           <div className="mt-6 flex items-center justify-between rounded-2xl bg-white/10 backdrop-blur border border-white/10 px-5 py-3.5">
-            <span className="text-sm font-bold text-white">Manage trip</span>
+            <span className="text-sm font-bold text-white">{t("manageTrip")}</span>
             <ChevronRight className="h-5 w-5 text-white" />
           </div>
         </div>
@@ -359,9 +396,11 @@ function ActiveTripHero({ trip }: { trip: ActiveTrip }) {
 function ReadyToRollHero({
   assignment,
   assignedCount,
+  t,
 }: {
   assignment: AssignmentInfo | null;
   assignedCount: number;
+  t: T;
 }) {
   const v = assignment?.vehicles;
 
@@ -371,9 +410,9 @@ function ReadyToRollHero({
         <div className="inline-flex h-14 w-14 rounded-2xl bg-white items-center justify-center mb-3 ring-1 ring-ink-200">
           <Truck className="h-7 w-7 text-ink-400" />
         </div>
-        <p className="text-lg font-bold text-ink-900">No vehicle assigned</p>
+        <p className="text-lg font-bold text-ink-900">{t("noVehicle")}</p>
         <p className="text-sm text-ink-500 mt-1">
-          Speak to your fleet manager to be assigned a vehicle before starting a trip.
+          {t("noVehicleSub")}
         </p>
       </div>
     );
@@ -390,12 +429,12 @@ function ReadyToRollHero({
         <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur px-3 py-1 border border-white/20 mb-4">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
           <span className="text-[10px] uppercase tracking-[0.14em] text-white font-bold">
-            Ready to roll
+            {t("readyToRoll")}
           </span>
         </div>
 
         <p className="text-[10px] uppercase tracking-[0.14em] text-white/80 font-bold">
-          Your vehicle
+          {t("yourVehicle")}
         </p>
         <p className="text-2xl font-bold text-white mt-1 leading-tight">
           {v.make} {v.model}
@@ -429,7 +468,7 @@ function ReadyToRollHero({
           className="mt-6 flex items-center justify-center gap-2 h-14 rounded-2xl bg-white text-orange-600 font-bold text-base w-full shadow-xl shadow-black/10 active:scale-[0.98] transition-transform"
         >
           <Play className="h-5 w-5" fill="currentColor" />
-          Start trip
+          {t("startTrip")}
         </Link>
       </div>
     </div>

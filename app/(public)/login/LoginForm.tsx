@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { signInWithEmail } from "@/actions/auth";
 import { signInWithEmailForm } from "@/actions/auth-form";
+import { useDriverLang } from "@/lib/i18n/driver";
+import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
+
+// Only the username is remembered on the device — never the password.
+const LAST_ID_KEY = "prumac:lastUsername";
 
 const inputClass =
   "h-14 w-full rounded-2xl border border-ink-200 bg-ink-50/40 px-4 text-base text-ink-900 placeholder:text-ink-400 transition-all focus:border-orange-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-orange-500/15";
@@ -17,6 +22,16 @@ export default function LoginForm() {
   const searchParams = useSearchParams();
   const message = searchParams.get("message");
   const urlError = searchParams.get("error");
+  const { t } = useDriverLang();
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [username, setUsername] = useState("");
+
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(LAST_ID_KEY);
+      if (v) { setSavedId(v); setUsername(v); }
+    } catch { /* private mode */ }
+  }, []);
 
   // Surface a server-side error passed via ?error= (no-JS form fallback).
   if (typeof window !== "undefined" && urlError && !isPending) {
@@ -35,7 +50,10 @@ export default function LoginForm() {
       try {
         const result = await signInWithEmail(new FormData(form));
         if (result && "error" in result) toast.error(result.error);
-        else if (result && "redirectTo" in result) window.location.href = result.redirectTo;
+        else if (result && "redirectTo" in result) {
+          try { localStorage.setItem(LAST_ID_KEY, username.trim()); } catch { /* ignore */ }
+          window.location.href = result.redirectTo;
+        }
       } catch (err) {
         if (!(err instanceof Error) || !err.message?.includes("NEXT_REDIRECT")) {
           toast.error("Sign-in failed. Please try again.");
@@ -96,8 +114,11 @@ export default function LoginForm() {
           />
         </div>
 
-        <h1 className="text-3xl font-extrabold tracking-tight text-ink-900">Welcome back</h1>
-        <p className="mt-2 text-[15px] text-ink-500">Sign in to access the PRUMAC Fleet Platform.</p>
+        <div className="mb-4 flex justify-end"><LangToggle /></div>
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink-900">
+          {t("welcomeBack")}{savedId ? `, ${savedId}` : ""}
+        </h1>
+        <p className="mt-2 text-[15px] text-ink-500">{t("signInSub")}</p>
 
         {message === "password-updated" && (
           <p className="mt-5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-700">
@@ -108,25 +129,36 @@ export default function LoginForm() {
         <form action={signInWithEmailForm} onSubmit={handleLogin} className="mt-8 space-y-5">
           <div>
             <label htmlFor="username" className="mb-1.5 block text-sm font-semibold text-ink-800">
-              Username
+              {t("username")}
             </label>
             <input
               id="username"
               name="username"
               type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="Driver ID (e.g. PMD001) or staff email"
+              placeholder={t("usernamePlaceholder")}
               required
-              className={inputClass}
+              className={`${inputClass} h-16 text-lg font-semibold`}
             />
+            {savedId && (
+              <button
+                type="button"
+                onClick={() => { setSavedId(null); setUsername(""); try { localStorage.removeItem(LAST_ID_KEY); } catch { /* ignore */ } }}
+                className="mt-2 text-sm font-semibold text-orange-600 underline"
+              >
+                {t("notYou")}
+              </button>
+            )}
           </div>
 
           <div>
             <label htmlFor="password" className="mb-1.5 block text-sm font-semibold text-ink-800">
-              Password
+              {t("password")}
             </label>
             <div className="relative">
               <input
@@ -134,18 +166,18 @@ export default function LoginForm() {
                 name="password"
                 type={showPw ? "text" : "password"}
                 autoComplete="current-password"
+                autoFocus={Boolean(savedId)}
                 placeholder="••••••••"
                 required
-                className={`${inputClass} pr-12`}
+                className={`${inputClass} h-16 pr-16 text-lg`}
               />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
-                aria-label={showPw ? "Hide password" : "Show password"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-ink-400 transition-colors hover:text-ink-700"
-                tabIndex={-1}
+                aria-label={showPw ? t("hidePassword") : t("showPassword")}
+                className="absolute right-2 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-xl text-ink-500 transition-colors hover:text-ink-800"
               >
-                {showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                {showPw ? <EyeOff className="h-6 w-6" /> : <Eye className="h-6 w-6" />}
               </button>
             </div>
           </div>
@@ -153,21 +185,22 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 text-base font-bold text-white shadow-lg shadow-orange-500/30 transition-all hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60"
+            className="inline-flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 text-lg font-bold text-white shadow-lg shadow-orange-500/30 transition-all hover:bg-orange-600 active:scale-[0.99] disabled:opacity-60"
           >
             {isPending ? (
               <>
-                <Loader2 className="h-5 w-5 animate-spin" /> Signing in…
+                <Loader2 className="h-5 w-5 animate-spin" /> {t("signingIn")}
               </>
             ) : (
-              "Sign in"
+              t("signIn")
             )}
           </button>
         </form>
 
-        <p className="mt-7 text-center text-[13px] text-ink-400">
-          Forgot your password? Contact your fleet administrator.
+        <p className="mt-7 text-center">
+          <a href="/login/forgot" className="text-base font-bold text-orange-600 underline">{t("forgotLink")}</a>
         </p>
+        <div className="mt-3"><HelpContact /></div>
       </div>
     </div>
   );

@@ -1,54 +1,159 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Play, Gauge, Camera, Lock, X, ShieldCheck, FileText } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { startTrip } from "@/actions/trips";
+import { Play, Gauge, Camera, X, ShieldCheck, FileText } from "lucide-react";
+import { startTrip, attachTripPhoto } from "@/actions/trips";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
-import { TRIP_PURPOSES } from "@/lib/trip-purposes";
+import { TRIP_PURPOSES, purposeText } from "@/lib/trip-purposes";
+import { checkStartReading, issueMessage } from "@/lib/trips/reading-checks";
+import { formatKm } from "@/lib/validation/odometer";
+import { enqueue, flush, newClientRef } from "@/lib/offline/outbox";
+import {
+  loadPrefs, savePrefs, bestReading, rememberReading, saveLocalTrip,
+  withTimeout, looksOffline, type LocalTrip, type TripPrefs,
+} from "@/lib/offline/local-trip";
+import { useReadingConfirm } from "./ReadingConfirm";
 
 interface DriverStartTripFormProps {
   vehicleId: string;
   driverId: string;
+  plate: string;
+  vehicleName: string | null;
   subsidiaries: { id: string; name: string }[];
   defaultSubsidiaryId: string | null;
   currentOdometer: number;
   agreement: { id: string; title: string; body_md: string } | null;
+  /** Called when the trip was saved on the phone only (no signal). */
+  onSavedOffline?: (trip: LocalTrip) => void;
 }
 
-const PURPOSES = [
-  ["delivery", "Delivery"],
-  ["sales", "Sales"],
-  ["collection", "Collection"],
-  ["maintenance_run", "Maintenance run"],
-  ["admin", "Admin"],
-  ["personal", "Personal (approved)"],
-  ["other", "Other"],
-] as const;
+/** How long to wait for the server before saving on the phone instead. */
+const SAVE_TIMEOUT_MS = 20_000;
 
+/**
+ * One-screen trip start. Everything a driver typed last time is prefilled
+ * (reading from the vehicle, route / purpose / company from this phone), so
+ * the usual start is: check the number, tap Start. Must beat typing it on
+ * WhatsApp.
+ */
 export function DriverStartTripForm({
   vehicleId,
   driverId,
+  plate,
+  vehicleName,
   subsidiaries,
   defaultSubsidiaryId,
   currentOdometer,
   agreement,
+  onSavedOffline,
 }: DriverStartTripFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const { ask, dialog } = useReadingConfirm();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Readings this phone saw (an offline end) may be newer than the server's.
+  const [lastKm, setLastKm] = useState(currentOdometer);
+  const [prefs, setPrefs] = useState<TripPrefs>({});
+  useEffect(() => {
+    // localStorage is only readable after mount; one re-render is fine here.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLastKm(bestReading(vehicleId, currentOdometer));
+    setPrefs(loadPrefs(driverId));
+  }, [vehicleId, driverId, currentOdometer]);
+
+  // The vehicle's owner is billed when it has one (the server enforces this);
+  // otherwise the company this driver used last time.
+  const subDefault =
+    defaultSubsidiaryId ??
+    (prefs.subsidiary_id && subsidiaries.some((s) => s.id === prefs.subsidiary_id) ? prefs.subsidiary_id : "");
+
+  async function submit(fd: FormData, confirmed: boolean, clientRef: string) {
+    const entered = Math.round(Number(fd.get("start_odometer_km")) * 10) / 10;
+    fd.set("start_odometer_km", String(entered));
+    fd.set("reading_confirmed", confirmed ? "true" : "false");
+    fd.set("client_ref", clientRef);
+    fd.delete("start_odometer_photo");
+
+    const subId = String(fd.get("subsidiary_id") ?? "");
+    const purpose = String(fd.get("purpose") ?? "delivery");
+    const detail = String(fd.get("purpose_detail") ?? "").trim();
+    const origin = String(fd.get("origin_label") ?? "").trim();
+    const dest = String(fd.get("destination_label") ?? "").trim();
+    savePrefs(driverId, {
+      subsidiary_id: subId, purpose, purpose_detail: detail, origin_label: origin, destination_label: dest,
+    });
+
+    const goOffline = async () => {
+      const payload: Record<string, unknown> = {};
+      fd.forEach((v, k) => { if (typeof v === "string") payload[k] = v; });
+      await enqueue("trip_start", payload, clientRef);
+      const local: LocalTrip = {
+        client_ref: clientRef,
+        vehicle_id: vehicleId,
+        plate,
+        vehicle: vehicleName,
+        driver_id: driverId,
+        start_km: entered,
+        started_at: new Date().toISOString(),
+        route: origin && dest ? `${origin} → ${dest}` : origin || dest || "—",
+        bill_to: subsidiaries.find((s) => s.id === subId)?.name ?? null,
+        purpose: purposeText(purpose, detail || null),
+      };
+      saveLocalTrip(local);
+      rememberReading(vehicleId, entered);
+      sessionStorage.removeItem("odometer-photo");
+      toast.success("Saved on phone – will send when online");
+      onSavedOffline?.(local);
+      void flush();
+    };
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return goOffline();
+
+    let result: Awaited<ReturnType<typeof startTrip>> | "timeout";
+    try {
+      result = await withTimeout(startTrip(fd), SAVE_TIMEOUT_MS);
+    } catch (err) {
+      if (looksOffline(err)) return goOffline();
+      if (err instanceof Error && !err.message.includes("NEXT_REDIRECT")) toast.error(err.message);
+      return;
+    }
+    // Slow signal: the queue carries the same client_ref, so if the server
+    // save lands after all, the replay is recognised and not duplicated.
+    if (result === "timeout") return goOffline();
+
+    if ("error" in result) {
+      if (result.needsConfirm && !confirmed) {
+        if (await ask(result.error)) return submit(fd, true, clientRef);
+        return;
+      }
+      toast.error(result.error);
+      return;
+    }
+    if ("redirectTo" in result) {
+      rememberReading(vehicleId, entered);
+      sessionStorage.removeItem("odometer-photo");
+      // The trip is saved. The photo follows in the background and may fail
+      // on bad signal — the trip stands either way.
+      const tripId = result.redirectTo.split("/").pop();
+      if (photoFile && tripId) {
+        const pf = new FormData();
+        pf.set("trip_id", tripId);
+        pf.set("which", "start");
+        pf.set("photo", photoFile);
+        attachTripPhoto(pf).catch(() => { /* trip saved without photo */ });
+      }
+      router.push(result.redirectTo);
+    }
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!photoFile) {
-      toast.error("Take a photo of the odometer to start the trip.");
-      return;
-    }
     if (agreement && !accepted) {
       toast.error("Please accept the vehicle-use terms to continue.");
       setShowTerms(true);
@@ -58,186 +163,139 @@ export function DriverStartTripForm({
     fd.set("vehicle_id", vehicleId);
     fd.set("driver_id", driverId);
     fd.set("terms_accepted", accepted ? "true" : "false");
-    fd.set("start_odometer_photo", photoFile); // compressed image
+    const entered = Number(fd.get("start_odometer_km"));
+    if (!Number.isFinite(entered) || entered < 0 || String(fd.get("start_odometer_km") ?? "") === "") {
+      toast.error("Enter the odometer reading.");
+      return;
+    }
     startTransition(async () => {
-      try {
-        const result = await startTrip(fd);
-        if (result && "error" in result) toast.error(result.error);
-        else if (result && "redirectTo" in result) {
-          sessionStorage.removeItem("odometer-photo");
-          router.push(result.redirectTo);
-          router.refresh();
-        }
-      } catch (err) {
-        if (err instanceof Error && !err.message.includes("NEXT_REDIRECT")) {
-          toast.error(err.message);
+      const issue = checkStartReading(entered, lastKm);
+      let confirmed = false;
+      if (issue) {
+        confirmed = await ask(issueMessage(issue));
+        if (!confirmed) {
+          formRef.current?.querySelector<HTMLInputElement>("input[name=start_odometer_km]")?.select();
+          return;
         }
       }
+      await submit(fd, confirmed, newClientRef());
     });
   }
 
-  const inputCls =
-    "h-12 w-full rounded-xl border border-ink-200 bg-white px-4 text-base placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
-  const selectCls = inputCls + " appearance-none cursor-pointer";
+  const label = "block text-sm font-bold uppercase tracking-[0.08em] text-ink-600 mb-1.5";
+  const field =
+    "h-14 w-full rounded-xl border border-ink-200 bg-white px-4 text-lg text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Bill to *
-        </Label>
-        <select
-          name="subsidiary_id"
-          defaultValue={defaultSubsidiaryId ?? ""}
-          className={selectCls}
-          required
-        >
-          <option value="">— select —</option>
-          {subsidiaries.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </div>
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-4" key={JSON.stringify(prefs) + lastKm}>
+      {dialog}
 
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Purpose
-        </Label>
-        <select name="purpose" defaultValue="delivery" className={selectCls}>
-          {TRIP_PURPOSES.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        {/* No list covers every job. Let the driver say it in their own words —
-            the office can bill off this even when the purpose is just "Other". */}
-        <input
-          name="purpose_detail"
-          type="text"
-          maxLength={200}
-          placeholder="Anything to add? e.g. cement to Gwanda site"
-          className="mt-2 h-12 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-base text-ink-900 placeholder:text-ink-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Route
-        </Label>
-        <input
-          name="route_description"
-          placeholder="REDCLIFF-SHERWOOD FARM"
-          className={inputCls}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">From</Label>
-          <input name="origin_label" placeholder="Harare" className={inputCls} />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">To</Label>
-          <input name="destination_label" placeholder="Bulawayo" className={inputCls} />
-        </div>
-      </div>
-
-      {/* Locked last reading — cannot be edited by the driver */}
-      <div className="rounded-2xl bg-ink-50 border border-ink-200 px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-ink-400" />
-          <span className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-            Last recorded reading
-          </span>
-        </div>
-        <span className="font-plate font-bold tabular text-ink-700">
-          {currentOdometer.toLocaleString()} km
-        </span>
-      </div>
-
+      {/* Reading first — it is the one thing that changes every time. */}
       <div className="rounded-2xl bg-orange-50 border border-orange-200 p-4">
-        <div className="flex items-center gap-2 mb-3">
-          <Gauge className="h-4 w-4 text-orange-600" />
-          <Label className="text-xs font-bold uppercase tracking-[0.1em] text-orange-700">
-            Current odometer (km) *
-          </Label>
-        </div>
-        <Input
+        <label htmlFor="start-km" className="flex items-center gap-2 text-base font-bold text-orange-800 mb-2">
+          <Gauge className="h-5 w-5" /> Odometer now (km)
+        </label>
+        <input
+          id="start-km"
           name="start_odometer_km"
           type="number"
           inputMode="decimal"
           min={0}
           step={0.1}
-          defaultValue={currentOdometer}
-          className="h-14 text-2xl font-plate font-bold tabular text-center bg-white"
+          defaultValue={lastKm}
+          onFocus={(e) => e.currentTarget.select()}
+          className="h-16 w-full rounded-xl border border-orange-200 bg-white text-center text-3xl font-plate font-bold tabular text-ink-900"
           required
         />
-        <p className="text-xs text-orange-700/80 mt-2 text-center font-medium">
-          Enter the reading shown on the dashboard right now.
+        <p className="text-sm text-orange-800/80 mt-2 text-center font-medium">
+          Last reading {formatKm(lastKm)} km — change it if the dash shows more.
         </p>
       </div>
 
-      {/* Mandatory odometer photo — tamper-proof evidence */}
-      <div className="rounded-2xl bg-white border border-ink-200 p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Camera className="h-4 w-4 text-ink-500" />
-          <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-600">
-            Photo of odometer *
-          </Label>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className={label} htmlFor="origin">From</label>
+          <input id="origin" name="origin_label" defaultValue={prefs.origin_label ?? ""} placeholder="Harare" className={field} />
         </div>
-        <SinglePhotoInput onFileChange={setPhotoFile} label="odometer" persistKey="odometer-photo" cameraOnly />
-        <p className="text-[10px] text-ink-400">
-          Required. A manager is alerted if the reading looks tampered with.
-        </p>
+        <div>
+          <label className={label} htmlFor="dest">To</label>
+          <input id="dest" name="destination_label" defaultValue={prefs.destination_label ?? ""} placeholder="Bulawayo" className={field} />
+        </div>
       </div>
 
-      {/* Vehicle-use terms — must be accepted before starting */}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className={label} htmlFor="purpose">Purpose</label>
+          <select id="purpose" name="purpose" defaultValue={prefs.purpose ?? "delivery"} className={field + " px-3"}>
+            {TRIP_PURPOSES.map(([v, l]) => (
+              <option key={v} value={v}>{l}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className={label} htmlFor="sub">Bill to</label>
+          <select id="sub" name="subsidiary_id" defaultValue={subDefault} className={field + " px-3"} required>
+            <option value="">— select —</option>
+            {subsidiaries.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <input
+        name="purpose_detail"
+        type="text"
+        maxLength={200}
+        defaultValue={prefs.purpose_detail ?? ""}
+        placeholder="Details (optional) e.g. cement to Gwanda site"
+        className={field}
+      />
+
+      {/* Photo: encouraged, never required, never waited on. */}
+      <details className="rounded-2xl bg-white border border-ink-200 group" open={!!photoFile}>
+        <summary className="min-h-14 px-4 flex items-center gap-2 cursor-pointer list-none text-base font-bold text-ink-700">
+          <Camera className="h-5 w-5 text-ink-500" />
+          {photoFile ? "Odometer photo added" : "Add photo (recommended)"}
+        </summary>
+        <div className="px-4 pb-4">
+          <SinglePhotoInput onFileChange={setPhotoFile} label="odometer" persistKey="odometer-photo" cameraOnly />
+        </div>
+      </details>
+
       {agreement && (
-        <div className="rounded-2xl bg-ink-50 border border-ink-200 p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <ShieldCheck className="h-4 w-4 text-ink-500" />
-            <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-600">
-              Vehicle-use terms
-            </Label>
-          </div>
-          <label className="flex items-start gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={accepted}
-              onChange={(e) => setAccepted(e.target.checked)}
-              className="mt-0.5 h-5 w-5 shrink-0 rounded border-ink-300 text-orange-600 focus:ring-orange-500/30"
-            />
-            <span className="text-sm text-ink-700 leading-snug">
-              I have read and accept the{" "}
-              <button
-                type="button"
-                onClick={() => setShowTerms(true)}
-                className="font-bold text-orange-600 underline underline-offset-2"
-              >
-                {agreement.title}
-              </button>
-              .
-            </span>
-          </label>
-        </div>
+        <label className="flex items-start gap-3 rounded-2xl bg-ink-50 border border-ink-200 p-4 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+            className="mt-0.5 h-6 w-6 shrink-0 rounded border-ink-300 text-orange-600"
+          />
+          <span className="text-base text-ink-700 leading-snug">
+            I accept the{" "}
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); setShowTerms(true); }}
+              className="font-bold text-orange-600 underline underline-offset-2"
+            >
+              {agreement.title}
+            </button>
+          </span>
+        </label>
       )}
 
       <button
         type="submit"
         disabled={isPending || (!!agreement && !accepted)}
-        className="w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+        className="w-full min-h-16 rounded-2xl bg-orange-500 active:bg-orange-600 text-white font-bold text-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
       >
-        <Play className="h-5 w-5" />
+        <Play className="h-6 w-6" />
         {isPending ? "Starting…" : "Start trip"}
       </button>
 
-      {/* Terms modal */}
       {agreement && showTerms && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-950/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-950/60 p-4"
           onClick={() => setShowTerms(false)}
         >
           <div
@@ -247,27 +305,25 @@ export function DriverStartTripForm({
             <div className="sticky top-0 flex items-center justify-between gap-3 bg-white border-b border-ink-100 px-5 py-4">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText className="h-4 w-4 text-orange-600 shrink-0" />
-                <p className="text-sm font-bold text-ink-900 truncate">{agreement.title}</p>
+                <p className="text-base font-bold text-ink-900 truncate">{agreement.title}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowTerms(false)}
-                className="h-8 w-8 rounded-lg bg-ink-100 hover:bg-ink-200 flex items-center justify-center shrink-0"
+                aria-label="Close"
+                className="h-12 w-12 rounded-xl bg-ink-100 flex items-center justify-center shrink-0"
               >
-                <X className="h-4 w-4 text-ink-600" />
+                <X className="h-5 w-5 text-ink-600" />
               </button>
             </div>
-            <div className="px-5 py-4 text-sm text-ink-700 whitespace-pre-wrap leading-relaxed">
+            <div className="px-5 py-4 text-base text-ink-700 whitespace-pre-wrap leading-relaxed">
               {agreement.body_md}
             </div>
             <div className="sticky bottom-0 bg-white border-t border-ink-100 p-4">
               <button
                 type="button"
-                onClick={() => {
-                  setAccepted(true);
-                  setShowTerms(false);
-                }}
-                className="w-full h-12 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold inline-flex items-center justify-center gap-2"
+                onClick={() => { setAccepted(true); setShowTerms(false); }}
+                className="w-full min-h-14 rounded-2xl bg-orange-500 text-white text-lg font-bold inline-flex items-center justify-center gap-2"
               >
                 <ShieldCheck className="h-5 w-5" />
                 I accept these terms
