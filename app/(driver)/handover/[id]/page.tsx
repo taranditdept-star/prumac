@@ -83,7 +83,7 @@ export default async function HandoverDetailPage({ params }: { params: Promise<{
       <header>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 px-3 py-1 mb-2">
           <ArrowLeftRight className="h-3.5 w-3.5 text-ink-500" />
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-600 font-bold">
+          <span className="text-xs text-ink-600 font-semibold">
             {h.direction === "incoming" ? "Incoming takeover" : "Outgoing handover"}
           </span>
         </div>
@@ -101,7 +101,7 @@ export default async function HandoverDetailPage({ params }: { params: Promise<{
         <div className={`rounded-2xl border p-4 flex items-center gap-3 ${fromR.cls}`}>
           <fromR.Icon className="h-5 w-5 shrink-0" />
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider">Outgoing condition rating</p>
+            <p className="text-xs font-semiboldr">Outgoing condition rating</p>
             <p className="text-sm font-semibold">{fromR.label}</p>
           </div>
         </div>
@@ -109,7 +109,7 @@ export default async function HandoverDetailPage({ params }: { params: Promise<{
 
       {h.notes && (
         <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">Notes from sender</p>
+          <p className="text-xs text-ink-400 font-semibold">Notes from sender</p>
           <p className="text-sm text-ink-700 mt-1">{h.notes}</p>
         </div>
       )}

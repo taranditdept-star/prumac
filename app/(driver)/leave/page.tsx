@@ -53,7 +53,7 @@ export default async function DriverLeavePage() {
       <LeaveRequestForm />
 
       <section>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">My requests</p>
+        <p className="text-xs text-ink-400 font-semibold mb-3 px-1">My requests</p>
         {leave.length === 0 ? (
           <div className="rounded-3xl bg-white border border-ink-200/70 py-10 text-center">
             <div className="inline-flex h-12 w-12 rounded-2xl bg-ink-100 items-center justify-center mb-2">

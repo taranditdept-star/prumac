@@ -103,7 +103,7 @@ export default async function DriverInspectionPage({
       </Link>
 
       <header>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
+        <p className="text-xs text-ink-400 font-semibold">
           {type === "pre_trip" ? "Pre-trip inspection" : "Post-trip inspection"}
         </p>
         <h1 className="text-2xl font-bold text-ink-900 mt-1">

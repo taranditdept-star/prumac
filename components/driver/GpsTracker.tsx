@@ -22,7 +22,7 @@ export function GpsTracker({ tripId, status }: GpsTrackerProps) {
           <h3 className="text-sm font-bold text-ink-900">GPS tracking</h3>
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] px-2 py-0.5 rounded-md ${
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-md ${
             t.isOnline ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
           }`}
         >
@@ -133,7 +133,7 @@ function Stat({
   }[tone];
   return (
     <div className="rounded-xl bg-ink-50 p-2.5">
-      <p className="text-[9px] uppercase tracking-[0.14em] text-ink-400 font-bold">{label}</p>
+      <p className="text-xs text-ink-400 font-semibold">{label}</p>
       <p className={`${small ? "text-sm" : "text-base"} font-bold tabular ${t} mt-0.5`}>
         {value}
       </p>

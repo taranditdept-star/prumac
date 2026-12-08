@@ -8,7 +8,7 @@ import { OcrButton } from "@/components/ocr/OcrButton";
 import { submitRepairClaim } from "@/actions/repairs";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
-import { FormSection, FieldLabel, fieldClass, selectClass, textareaClass, SubmitButton } from "@/components/driver/FormKit";
+import { Progress, Step, Question, chip, nextBtn, skipBtn, area, bigInput, card, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
 import type { CountryCode } from "@/types/domain";
 
 export interface RepairVehicle {
@@ -41,9 +41,22 @@ export function RepairClaimForm({ vehicles, subsidiaries }: Props) {
   const [receipt, setReceipt] = useState<File | null>(null);
 
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId) ?? null;
+  const [sub, setSub] = useState(vehicles[0]?.default_subsidiary_id ?? "");
+  const [desc, setDesc] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const firstStep = vehicles.length > 1 ? 0 : 1;
+  const [step, setStep] = useState(firstStep);
+  const go = (n: number, focusId?: string) => {
+    setStep(n);
+    scrollTop();
+    if (focusId) setTimeout(() => document.getElementById(focusId)?.focus(), 60);
+  };
+  const amountOk = amount.trim() !== "" && Number(amount) >= 0;
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!desc.trim()) { go(2, "rep-desc"); toast.error("Tell us what was repaired."); return; }
+    if (!amountOk) { go(3, "rep-amount"); toast.error("How much did it cost?"); return; }
     const fd = new FormData(e.currentTarget);
     fd.set("vehicle_id", vehicleId);
     if (receipt) fd.set("receipt", receipt);
@@ -63,101 +76,135 @@ export function RepairClaimForm({ vehicles, subsidiaries }: Props) {
     });
   }
 
+  const subName = subsidiaries.find((x) => x.id === sub)?.name ?? "Not sure";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* 1 · Vehicle */}
-      <FormSection step={1} title="Vehicle">
-        <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className={selectClass} required>
+    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+      <Progress step={step - firstStep} total={6 - firstStep} />
+
+      <Step show={step === 0}>
+        <Question>Which vehicle was fixed?</Question>
+        <div className="grid gap-2">
           {vehicles.map((v) => (
-            <option key={v.id} value={v.id}>{v.plate_number} · {v.make} {v.model}</option>
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => { setVehicleId(v.id); setSub(v.default_subsidiary_id ?? ""); go(1); }}
+              className={chip(vehicleId === v.id) + " justify-between min-h-14"}
+            >
+              <span className="font-plate">{v.plate_number}</span>
+              <span className="text-sm opacity-80">{v.make} {v.model}</span>
+            </button>
           ))}
-        </select>
-        {selectedVehicle && (
-          <PlateBadge plate={selectedVehicle.plate_number} country={selectedVehicle.plate_country} size="sm" />
-        )}
-      </FormSection>
+        </div>
+      </Step>
 
-      {/* 2 · Bill to */}
-      <FormSection step={2} title="Bill to subsidiary" hint="Who should this repair be charged to?">
-        <select name="subsidiary_id" defaultValue={selectedVehicle?.default_subsidiary_id ?? ""} className={selectClass}>
-          <option value="">— not sure / leave to accountant —</option>
-          {subsidiaries.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </FormSection>
+      <Step show={step === 1}>
+        <Question>Which company should pay?</Question>
+        <input type="hidden" name="subsidiary_id" value={sub} />
+        <div className="grid grid-cols-2 gap-2">
+          {subsidiaries.map((x) => (
+            <button key={x.id} type="button" onClick={() => { setSub(x.id); go(2, "rep-desc"); }} className={chip(sub === x.id)}>{x.name}</button>
+          ))}
+          <button type="button" onClick={() => { setSub(""); go(2, "rep-desc"); }} className={chip(sub === "") + " col-span-2"}>Not sure</button>
+        </div>
+      </Step>
 
-      {/* 3 · Repair description */}
-      <FormSection step={3} title="What was repaired?">
+      <Step show={step === 2}>
+        <Question>What was fixed?</Question>
         <textarea
+          id="rep-desc"
           name="description"
           rows={3}
           required
-          placeholder="e.g. Replaced front brake pads and bled brakes"
-          className={textareaClass}
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          placeholder="e.g. New front brake pads"
+          className={area}
         />
-      </FormSection>
+        <button type="button" disabled={!desc.trim()} onClick={() => go(3, "rep-amount")} className={nextBtn}>Continue</button>
+      </Step>
 
-      {/* 4 · Amount & currency */}
-      <FormSection step={4} title="Amount spent">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="col-span-2">
-            <FieldLabel required>Amount</FieldLabel>
-            <input
-              name="amount"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
-              min="0"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              placeholder="0.00"
-              className={`${fieldClass} font-plate font-bold`}
-            />
-          </div>
-          <div>
-            <FieldLabel>Currency</FieldLabel>
-            <select name="currency" defaultValue="USD" className={selectClass}>
-              <option value="USD">USD</option>
-              <option value="ZWL">ZWL</option>
-              <option value="ZAR">ZAR</option>
-            </select>
+      <Step show={step === 3}>
+        <Question>How much did it cost?</Question>
+        <div className={card + " space-y-3"}>
+          <input
+            id="rep-amount"
+            name="amount"
+            type="number"
+            inputMode="decimal"
+            enterKeyHint="next"
+            step="0.01"
+            min="0"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (amountOk) go(4); } }}
+            required
+            placeholder="0.00"
+            className={bigInput}
+          />
+          <input type="hidden" name="currency" value={currency} />
+          <div className="grid grid-cols-3 gap-2">
+            {["USD", "ZWL", "ZAR"].map((c) => (
+              <button key={c} type="button" onClick={() => setCurrency(c)} className={chip(currency === c)}>{c}</button>
+            ))}
           </div>
         </div>
-      </FormSection>
+        <button type="button" disabled={!amountOk} onClick={() => go(4)} className={nextBtn}>Continue</button>
+      </Step>
 
-      {/* 5 · Odometer */}
-      <FormSection step={5} title="Odometer at repair" hint="Optional">
-        <input
-          name="odometer_km"
-          type="number"
-              step={0.1}
-          inputMode="decimal"
-          min="0"
-          defaultValue={selectedVehicle?.current_odometer_km ?? ""}
-          className={`${fieldClass} font-plate`}
-        />
-      </FormSection>
-
-      {/* 6 · Receipt photo */}
-      <FormSection step={6} title="Receipt photo" hint="Photograph the receipt — scan to auto-fill the amount.">
-        <div className="flex justify-end">
+      <Step show={step === 4}>
+        <Question hint="The accountant needs it to pay you back.">Take a photo of the receipt</Question>
+        <div className={card + " space-y-2"}>
+          <SinglePhotoInput onFileChange={setReceipt} label="receipt" persistKey="repair-receipt" />
           <OcrButton
-            label="Scan amount"
+            label="Read the amount from a photo"
             onText={(text) => {
               const found = extractAmount(text);
-              if (found) { setAmount(String(found)); toast.success(`Amount detected: ${found.toFixed(2)}`); }
-              else toast.message("No amount found — enter it manually.");
+              if (found) { setAmount(String(found)); toast.success(`Amount found: ${found.toFixed(2)}`); }
+              else toast.message("No amount found. Type it in instead.");
             }}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border border-ink-200 bg-white text-ink-600 text-xs font-semibold"
+            className="w-full inline-flex items-center justify-center gap-1.5 h-12 rounded-2xl border border-ink-200 bg-white text-ink-700 text-sm font-semibold"
           />
         </div>
-        <SinglePhotoInput onFileChange={setReceipt} label="receipt" persistKey="repair-receipt" />
-      </FormSection>
+        {receipt ? (
+          <button type="button" onClick={() => go(5)} className={nextBtn}>Continue</button>
+        ) : (
+          <button type="button" onClick={() => go(5)} className={skipBtn}>Skip</button>
+        )}
+      </Step>
 
-      {/* 7 · Submit */}
-      <SubmitButton disabled={isPending} icon={<Wrench className="h-5 w-5" />}>
-        {isPending ? "Submitting…" : "Submit repair claim"}
-      </SubmitButton>
+      <Step show={step === 5} last>
+        <Question hint="Tap anything to change it.">All good?</Question>
+        <Summary>
+          <Row
+            label="Vehicle"
+            value={selectedVehicle ? <PlateBadge plate={selectedVehicle.plate_number} country={selectedVehicle.plate_country} size="sm" /> : "—"}
+            onClick={() => go(vehicles.length > 1 ? 0 : 1)}
+          />
+          <Row label="Company" value={subName} onClick={() => go(1)} />
+          <Row label="Fixed" value={desc.trim() || "—"} onClick={() => go(2, "rep-desc")} />
+          <Row label="Cost" value={amountOk ? `${currency} ${Number(amount).toFixed(2)}` : "—"} onClick={() => go(3, "rep-amount")} />
+          <Row label="Receipt" value={receipt ? "Added" : "None"} onClick={() => go(4)} />
+        </Summary>
+        <label className={`${card} flex items-center justify-between gap-3`}>
+          <span className="text-sm text-ink-500">Odometer (km, optional)</span>
+          <input
+            name="odometer_km"
+            type="number"
+            step={0.1}
+            inputMode="decimal"
+            min="0"
+            key={vehicleId}
+            defaultValue={selectedVehicle?.current_odometer_km ?? ""}
+            className="h-11 w-32 rounded-xl bg-ink-50 text-center font-plate font-bold text-base text-ink-900 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+          />
+        </label>
+      </Step>
+
+      <StickySubmit hidden={step !== 5} disabled={isPending} icon={<Wrench className="h-5 w-5" />}>
+        {isPending ? "Sending…" : "Send repair claim"}
+      </StickySubmit>
     </form>
   );
 }

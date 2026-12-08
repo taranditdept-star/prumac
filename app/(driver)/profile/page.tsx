@@ -83,7 +83,7 @@ export default async function DriverProfilePage() {
       <header>
         <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-orange-50 px-3 py-1">
           <UserPen className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-orange-700">{t("profile")}</span>
+          <span className="text-xs font-semibold text-orange-700">{t("profile")}</span>
         </div>
         <h1 className="text-2xl font-bold text-ink-900">{t("keepDetails")}</h1>
         <p className="mt-1 text-sm text-ink-500">

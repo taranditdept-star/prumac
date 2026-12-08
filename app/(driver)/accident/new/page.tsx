@@ -79,15 +79,12 @@ export default async function DriverNewAccidentPage() {
         <ArrowLeft className="h-4 w-4" /> Home
       </Link>
 
-      {/* Banner */}
-      <div className="rounded-2xl bg-gradient-to-br from-rose-500 via-rose-600 to-rose-700 text-white p-5 relative overflow-hidden">
-        <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-        <AlertOctagon className="h-6 w-6 text-rose-100 mb-2" />
-        <h1 className="text-2xl font-bold leading-tight">Report an accident</h1>
-        <p className="text-sm text-rose-100 mt-1">
-          Are you safe? If anyone is injured, call emergency services first.
-        </p>
-      </div>
+      <header className="flex items-center gap-3">
+        <div className="h-11 w-11 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0">
+          <AlertOctagon className="h-6 w-6 text-rose-500" />
+        </div>
+        <h1 className="text-2xl font-bold text-ink-900 leading-tight">Report an accident</h1>
+      </header>
 
       <div className="rounded-2xl bg-white border border-ink-200/70 p-4 flex items-center gap-3">
         <PlateBadge plate={vehicle.plate_number} country={vehicle.plate_country} />

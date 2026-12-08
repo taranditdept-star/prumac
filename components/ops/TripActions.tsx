@@ -18,6 +18,7 @@ import { useReadingConfirm } from "@/components/driver/ReadingConfirm";
 import { checkEndReading, isConfirmable, issueMessage } from "@/lib/trips/reading-checks";
 import { enqueue, flush } from "@/lib/offline/outbox";
 import { rememberReading, withTimeout, looksOffline } from "@/lib/offline/local-trip";
+import { Step, Question, nextBtn, field, card, StickySubmit } from "@/components/driver/Wizard";
 import type { TripStatus } from "@/types/domain";
 
 interface TripActionsProps {
@@ -41,6 +42,9 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
   const [offlineEnd, setOfflineEnd] = useState<{ km: number; at: string } | null>(null);
   const { ask, dialog } = useReadingConfirm();
   const queued = usePendingCount();
+  // Drivers get the one-question-at-a-time end flow; managers keep the form.
+  const driverFlow = !isManager && !!vehicleId;
+  const [endStep, setEndStep] = useState(0);
 
   function call(fn: () => Promise<unknown>) {
     startTransition(async () => {
@@ -66,6 +70,7 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
     const km = Math.round(Number(fd.get("end_odometer_km")) * 10) / 10;
     if (!Number.isFinite(km) || km < 0 || String(fd.get("end_odometer_km") ?? "") === "") {
       toast.error("Enter the end reading.");
+      setEndStep(0);
       return;
     }
     fd.set("end_odometer_km", String(km));
@@ -74,7 +79,7 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
       let confirmed = false;
       if (issue) {
         confirmed = await ask(issueMessage(issue), isConfirmable(issue));
-        if (!confirmed) return;
+        if (!confirmed) { setEndStep(0); return; }
       }
       fd.set("reading_confirmed", confirmed ? "true" : "false");
 
@@ -167,7 +172,7 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
   return (
     <div className="rounded-2xl bg-white border border-ink-200/70 p-6 space-y-3">
       {dialog}
-      <h2 className="text-base font-bold text-ink-900 mb-2">Actions</h2>
+      <h2 className="text-base font-bold text-ink-900 mb-2">{isManager ? "Actions" : "What next?"}</h2>
 
       {/* In progress: pause / end / cancel */}
       {status === "in_progress" && (
@@ -272,8 +277,82 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
         </div>
       )}
 
+      {/* Driver end flow: the reading, then an optional "Anything else?". */}
+      {showEndForm && driverFlow && (
+        <form onSubmit={handleEnd} noValidate className="mt-4 pt-4 border-t border-ink-100 space-y-3">
+          <Step show={endStep === 0}>
+            <Question hint={startOdometer != null ? `You started at ${startOdometer.toLocaleString("en-GB", { maximumFractionDigits: 1 })} km` : undefined}>
+              What does the odometer say now?
+            </Question>
+            <input
+              id="end-km"
+              name="end_odometer_km"
+              type="number"
+              inputMode="decimal"
+              enterKeyHint="done"
+              step={0.1}
+              min={0}
+              required
+              autoFocus
+              placeholder={startOdometer != null ? String(startOdometer) : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+              }}
+              className="h-20 w-full rounded-2xl bg-ink-50 border border-ink-200 text-center text-4xl font-plate font-bold tabular text-ink-900 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+            />
+            <button type="button" onClick={() => setEndStep(1)} className="w-full h-12 rounded-2xl text-ink-600 font-semibold text-base active:bg-ink-100">
+              Add fuel, loads or a photo
+            </button>
+          </Step>
+
+          <Step show={endStep === 1}>
+            <Question hint="All optional. Skip if nothing.">Anything else?</Question>
+            <div className={`${card} space-y-2`}>
+              <p className="text-sm font-semibold text-ink-700">Photo of the odometer</p>
+              <SinglePhotoInput onFileChange={setEndPhoto} label="odometer" persistKey="end-odometer-photo" cameraOnly />
+              <OdometerOcr
+                file={endPhoto}
+                lastKm={startOdometer == null ? null : Number(startOdometer)}
+                onUse={(n) => {
+                  const el = document.getElementById("end-km") as HTMLInputElement | null;
+                  if (el) el.value = String(n);
+                }}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="text-sm text-ink-600">Fuel added (litres)</span>
+                <input name="fuel_litres" type="number" inputMode="decimal" step="0.1" min={0} className={`${field} font-plate`} />
+              </label>
+              <label className="space-y-1">
+                <span className="text-sm text-ink-600">Fuel cost</span>
+                <input name="fuel_amount" type="number" inputMode="decimal" step="0.01" min={0} className={`${field} font-plate`} />
+              </label>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-sm text-ink-600">How many loads?</span>
+              <input name="load_count" type="number" inputMode="numeric" step="1" min={0} className={`${field} font-plate`} />
+            </label>
+            <button type="button" onClick={() => setEndStep(0)} className={nextBtn + " bg-white text-ink-800 border border-ink-200"}>
+              Back to the reading
+            </button>
+          </Step>
+
+          <StickySubmit disabled={isPending} icon={<Square className="h-5 w-5" />}>
+            {isPending ? "Ending…" : "End trip"}
+          </StickySubmit>
+          <button
+            type="button"
+            onClick={() => { setShowEndForm(false); setEndStep(0); }}
+            className="w-full h-12 text-base text-ink-500"
+          >
+            Not yet
+          </button>
+        </form>
+      )}
+
       {/* End trip form — just the reading; photo and extras are optional. */}
-      {showEndForm && (
+      {showEndForm && !driverFlow && (
         <form onSubmit={handleEnd} className="mt-4 pt-4 border-t border-ink-100 space-y-3">
           <label htmlFor="end-km" className="block text-base font-bold text-ink-800">
             End reading (km)
@@ -361,8 +440,8 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
         </button>
       ) : (
         <form onSubmit={handleCancel} className="mt-4 pt-4 border-t border-ink-100 space-y-3">
-          <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-            Cancellation reason *
+          <Label className="text-base font-bold text-ink-900">
+            Why are you cancelling?
           </Label>
           <textarea
             name="reason"

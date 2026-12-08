@@ -74,7 +74,7 @@ export default async function NewHandoverPage({
       <div className="p-4 pt-6 space-y-5">
         <BackLink />
         <header>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">Handover</p>
+          <p className="text-xs text-ink-400 font-semibold">Handover</p>
           <h1 className="text-2xl font-bold text-ink-900 mt-1">Which vehicle?</h1>
         </header>
         <div className="space-y-2">
@@ -131,7 +131,7 @@ export default async function NewHandoverPage({
       <header>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 border border-orange-100 mb-2">
           <ArrowLeftRight className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-[10px] uppercase tracking-[0.14em] text-orange-700 font-bold">Hand over vehicle</span>
+          <span className="text-xs text-orange-700 font-semibold">Hand over vehicle</span>
         </div>
         <h1 className="text-2xl font-bold text-ink-900">{selected.make} {selected.model}</h1>
         <div className="mt-2"><PlateBadge plate={selected.plate_number} country={selected.plate_country} size="sm" /></div>

@@ -130,7 +130,7 @@ export default async function DriverHistoryPage() {
         <div className="space-y-5">
           {groups.map((g) => (
             <section key={g.key}>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-2 px-1">{g.key}</p>
+              <p className="text-xs text-ink-400 font-semibold mb-2 px-1">{g.key}</p>
               <div className="space-y-2">
                 {g.trips.map((t) => {
                   const distance =
@@ -203,7 +203,7 @@ function MiniStat({
         <Icon className={`h-4 w-4 ${t.text}`} />
       </div>
       <p className="text-lg font-bold text-ink-900 tabular font-plate leading-none">{value}</p>
-      <p className="text-[9px] uppercase tracking-[0.12em] text-ink-400 font-bold mt-1">{label}</p>
+      <p className="text-xs text-ink-400 font-semibold mt-1">{label}</p>
     </div>
   );
 }

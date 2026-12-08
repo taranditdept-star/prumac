@@ -192,7 +192,7 @@ export default async function DriverHomePage() {
       {/* Recent trips */}
       <section>
         <div className="flex items-center justify-between mb-3 px-1">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
+          <p className="text-xs text-ink-400 font-semibold">
             {t("recentTrips")}
           </p>
           {recent.length > 0 && (
@@ -371,7 +371,7 @@ function MiniStat({
       <div className={`h-10 w-10 rounded-2xl ${t.bg} ring-1 ${t.ring} flex items-center justify-center mb-3`}>
         <Icon className={`h-5 w-5 ${t.text}`} />
       </div>
-      <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">{label}</p>
+      <p className="text-xs text-ink-400 font-semibold">{label}</p>
       <p className="text-xl font-bold text-ink-900 tabular mt-1 font-plate">{value}</p>
     </div>
   );

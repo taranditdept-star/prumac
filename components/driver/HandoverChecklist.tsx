@@ -3,11 +3,8 @@
 import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  CheckCircle2, AlertCircle, XCircle, ArrowLeftRight, ChevronRight, UserCheck,
-} from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { CheckCircle2, AlertCircle, XCircle, ArrowLeftRight, Search } from "lucide-react";
+import { Progress, Step, Question, chip, nextBtn, field, area, bigInput, card, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
 import { initiateHandover, confirmTakeover } from "@/actions/handovers";
 
 interface ChecklistItem {
@@ -49,14 +46,35 @@ export function HandoverChecklist(props: Props) {
     () => Object.fromEntries(items.map((i) => [i.id, { result: null, notes: "" }])),
   );
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, ChecklistItem[]>();
-    for (const it of items) {
-      if (!map.has(it.category)) map.set(it.category, []);
-      map.get(it.category)!.push(it);
+  // Step plan: [who] → odometer → one screen per check → notes → summary.
+  const hasWho = mode === "initiate";
+  const ODO = hasWho ? 1 : 0;
+  const FIRST_ITEM = ODO + 1;
+  const NOTES = FIRST_ITEM + items.length;
+  const SUMMARY = NOTES + 1;
+  const [step, setStep] = useState(0);
+  const [q, setQ] = useState("");
+  const go = (n: number) => {
+    setStep(n);
+    scrollTop();
+    if (n === ODO) setTimeout(() => document.getElementById("ho-odo")?.focus(), 60);
+  };
+
+  const drivers = mode === "initiate" ? props.drivers : [];
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return t ? drivers.filter((d) => (d.full_name ?? "").toLowerCase().includes(t)) : drivers;
+  }, [q, drivers]);
+  const toName = drivers.find((d) => d.id === toDriver)?.full_name ?? "Driver";
+
+  const counts = useMemo(() => {
+    const c = { pass: 0, attention: 0, fail: 0, open: 0 };
+    for (const i of items) {
+      const r = state[i.id]?.result;
+      if (r) c[r]++; else c.open++;
     }
-    return Array.from(map.entries());
-  }, [items]);
+    return c;
+  }, [items, state]);
 
   function setItem(id: string, patch: Partial<{ result: Result; notes: string }>) {
     setState((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
@@ -64,7 +82,8 @@ export function HandoverChecklist(props: Props) {
 
   function handleSubmit() {
     if (mode === "initiate" && !toDriver) {
-      toast.error("Select the driver receiving the vehicle.");
+      toast.error("Choose who you're handing over to.");
+      go(0);
       return;
     }
     const itemsPayload = items.map((i) => ({
@@ -108,110 +127,115 @@ export function HandoverChecklist(props: Props) {
   }
 
   return (
-    <div className="space-y-5">
-      {mode === "initiate" && (
-        <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-          <div className="flex items-center gap-2 mb-2">
-            <UserCheck className="h-4 w-4 text-ink-500" />
-            <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-              Hand over to *
-            </Label>
-          </div>
-          <select
-            value={toDriver}
-            onChange={(e) => setToDriver(e.target.value)}
-            className="h-12 w-full rounded-xl border border-ink-200 bg-white px-4 text-base appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/30"
-          >
-            <option value="">— select receiving driver —</option>
-            {props.drivers.map((d) => (
-              <option key={d.id} value={d.id}>{d.full_name ?? "Driver"}</option>
+    <div className="space-y-4">
+      <Progress step={step} total={SUMMARY + 1} />
+
+      {hasWho && (
+        <Step show={step === 0}>
+          <Question>Who are you handing over to?</Question>
+          {drivers.length > 6 && (
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-ink-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" className={`${field} pl-11`} />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {shown.map((d) => (
+              <button key={d.id} type="button" onClick={() => { setToDriver(d.id); go(ODO); }} className={chip(toDriver === d.id)}>
+                {d.full_name ?? "Driver"}
+              </button>
             ))}
-          </select>
-        </div>
+          </div>
+          {shown.length === 0 && <p className="text-sm text-ink-500 text-center py-4">No driver with that name.</p>}
+        </Step>
       )}
 
-      <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Odometer reading (km)
-        </Label>
-        <Input
-          type="number"
-          inputMode="decimal"
-          step={0.1}
-          value={odometer}
-          onChange={(e) => setOdometer(e.target.value)}
-          className="h-14 mt-2 text-2xl font-plate font-bold tabular text-center"
-        />
-      </div>
+      <Step show={step === ODO}>
+        <Question>What does the odometer say?</Question>
+        <div className={card}>
+          <input
+            id="ho-odo"
+            type="number"
+            inputMode="decimal"
+            enterKeyHint="next"
+            step={0.1}
+            value={odometer}
+            onChange={(e) => setOdometer(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (odometer.trim()) go(FIRST_ITEM); } }}
+            className={bigInput}
+          />
+        </div>
+        <button type="button" disabled={!odometer.trim()} onClick={() => go(FIRST_ITEM)} className={nextBtn}>Continue</button>
+      </Step>
 
-      <div className="space-y-4">
-        {grouped.map(([category, group]) => (
-          <div key={category} className="rounded-2xl bg-white border border-ink-200/70 overflow-hidden">
-            <p className="px-4 py-2.5 text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold bg-ink-50 border-b border-ink-100">
-              {category}
-            </p>
-            <ul className="divide-y divide-ink-100">
-              {group.map((it) => {
-                const cur = state[it.id];
-                return (
-                  <li key={it.id} className="p-4 space-y-2">
-                    <p className="text-sm font-medium text-ink-900">
-                      {it.label}
-                      {it.is_critical && (
-                        <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-rose-600">
-                          CRITICAL
-                        </span>
-                      )}
-                    </p>
-                    <div className="grid grid-cols-3 gap-2">
-                      <ResultBtn active={cur?.result === "pass"} onClick={() => setItem(it.id, { result: "pass" })} tone="emerald" icon={CheckCircle2} label="Pass" />
-                      <ResultBtn active={cur?.result === "attention"} onClick={() => setItem(it.id, { result: "attention" })} tone="amber" icon={AlertCircle} label="Attention" />
-                      <ResultBtn active={cur?.result === "fail"} onClick={() => setItem(it.id, { result: "fail" })} tone="rose" icon={XCircle} label="Fail" />
-                    </div>
-                    {(cur?.result === "attention" || cur?.result === "fail") && (
-                      <textarea
-                        value={cur.notes}
-                        onChange={(e) => setItem(it.id, { notes: e.target.value })}
-                        placeholder="Comments"
-                        rows={2}
-                        className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 resize-none"
-                      />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
+      {items.map((it, idx) => {
+        const cur = state[it.id];
+        const n = FIRST_ITEM + idx;
+        const flagged = cur?.result === "attention" || cur?.result === "fail";
+        return (
+          <Step key={it.id} show={step === n}>
+            <p className="text-sm text-ink-500">{it.category} · {idx + 1} of {items.length}</p>
+            <Question hint={it.is_critical ? "Important for safety." : undefined}>{it.label}</Question>
+            <div className="grid gap-2">
+              <ResultBtn active={cur?.result === "pass"} onClick={() => { setItem(it.id, { result: "pass" }); setTimeout(() => go(n + 1), 150); }} tone="emerald" icon={CheckCircle2} label="Pass" />
+              <ResultBtn active={cur?.result === "attention"} onClick={() => setItem(it.id, { result: "attention" })} tone="amber" icon={AlertCircle} label="Needs attention" />
+              <ResultBtn active={cur?.result === "fail"} onClick={() => setItem(it.id, { result: "fail" })} tone="rose" icon={XCircle} label="Fail" />
+            </div>
+            {flagged && (
+              <div className="space-y-3 animate-in fade-in duration-200">
+                <textarea
+                  value={cur.notes}
+                  onChange={(e) => setItem(it.id, { notes: e.target.value })}
+                  placeholder="What did you see? (optional)"
+                  rows={2}
+                  className={area}
+                />
+                <button type="button" onClick={() => go(n + 1)} className={nextBtn}>Continue</button>
+              </div>
+            )}
+          </Step>
+        );
+      })}
 
-      <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          {mode === "initiate" ? "Notes for the receiving driver" : "Notes on the vehicle condition"}
-        </Label>
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          rows={3}
-          className="mt-2 w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 resize-none"
-        />
-      </div>
+      <Step show={step === NOTES}>
+        <Question hint="Optional.">
+          {mode === "initiate" ? "Anything the next driver should know?" : "Anything to note about the vehicle?"}
+        </Question>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} className={area} />
+        <button type="button" onClick={() => go(SUMMARY)} className={nextBtn}>{notes.trim() ? "Continue" : "Skip"}</button>
+      </Step>
 
-      <button
+      <Step show={step === SUMMARY} last>
+        <Question hint="Tap anything to change it.">All good?</Question>
+        <Summary>
+          {hasWho && <Row label="Handing to" value={toDriver ? toName : "Tap to choose"} onClick={() => go(0)} />}
+          <Row label="Odometer" value={`${odometer || "—"} km`} onClick={() => go(ODO)} />
+          <Row
+            label="Checks"
+            value={`${counts.pass} pass${counts.attention ? ` · ${counts.attention} attention` : ""}${counts.fail ? ` · ${counts.fail} fail` : ""}${counts.open ? ` · ${counts.open} not checked` : ""}`}
+            onClick={() => go(FIRST_ITEM)}
+          />
+          {items.map((it, idx) => {
+            const r = state[it.id]?.result;
+            if (r !== "attention" && r !== "fail") return null;
+            return <Row key={it.id} label={it.label} value={r === "fail" ? "Fail" : "Attention"} onClick={() => go(FIRST_ITEM + idx)} />;
+          })}
+          <Row label="Notes" value={notes.trim() || "None"} onClick={() => go(NOTES)} />
+        </Summary>
+        {counts.open > 0 && <p className="text-sm text-ink-500 px-1">Checks you skipped count as Pass.</p>}
+        <p className="text-center text-xs text-ink-400">{templateName}</p>
+      </Step>
+
+      <StickySubmit
         type="button"
         onClick={handleSubmit}
+        hidden={step !== SUMMARY}
         disabled={isPending}
-        className="w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 transition-all disabled:opacity-50"
+        icon={mode === "initiate" ? <ArrowLeftRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
       >
-        {mode === "initiate" ? <ArrowLeftRight className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
-        {isPending
-          ? "Submitting…"
-          : mode === "initiate"
-          ? "Start handover"
-          : "Confirm takeover"}
-        <ChevronRight className="h-5 w-5" />
-      </button>
-      <p className="text-center text-[11px] text-ink-400">{templateName}</p>
+        {isPending ? "Sending…" : mode === "initiate" ? "Start handover" : "Confirm takeover"}
+      </StickySubmit>
     </div>
   );
 }
@@ -234,11 +258,11 @@ function ResultBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`h-11 rounded-xl border-2 flex items-center justify-center gap-1.5 text-xs font-bold transition-all ${
+      className={`min-h-16 rounded-2xl border flex items-center justify-center gap-2 text-lg font-bold transition-all active:scale-[0.98] ${
         active ? `${toneMap.bg} text-white border-transparent` : `${toneMap.inactiveBg} ${toneMap.inactiveText} ${toneMap.inactiveBorder} hover:opacity-80`
       }`}
     >
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className="h-5 w-5" />
       {label}
     </button>
   );

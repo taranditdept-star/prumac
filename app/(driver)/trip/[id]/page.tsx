@@ -177,7 +177,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
         <div className="rounded-2xl bg-white border border-ink-200/70 p-4 flex items-center gap-3">
           <Building2 className="h-4 w-4 text-violet-600" />
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-ink-400 font-bold">Bill to</p>
+            <p className="text-xsr text-ink-400 font-semibold">Bill to</p>
             <p className="text-sm font-semibold text-ink-900">{trip.subsidiaries.name}</p>
           </div>
         </div>
@@ -250,7 +250,7 @@ function FactTile({
       <div className={`h-8 w-8 rounded-lg ring-1 flex items-center justify-center mb-2 ${toneMap[tone]}`}>
         <Icon className="h-4 w-4" />
       </div>
-      <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">{label}</p>
+      <p className="text-xs text-ink-400 font-semibold">{label}</p>
       <p className="mt-1 text-base font-bold text-ink-900 font-plate tabular truncate">{value}</p>
     </div>
   );

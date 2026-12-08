@@ -108,7 +108,7 @@ export default async function DriverChecklistPage({
       <div className="p-4 pt-6 space-y-5">
         <BackLink />
         <header>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
+          <p className="text-xs text-ink-400 font-semibold">
             Vehicle checklist
           </p>
           <h1 className="text-2xl font-bold text-ink-900 mt-1">Pick a vehicle</h1>
@@ -198,7 +198,7 @@ export default async function DriverChecklistPage({
       <header>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 border border-orange-100 mb-2">
           <ClipboardCheck className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-[10px] uppercase tracking-[0.14em] text-orange-700 font-bold">
+          <span className="text-xs text-orange-700 font-semibold">
             Vehicle checklist
           </span>
         </div>

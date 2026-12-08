@@ -80,7 +80,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
+      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-500">
         <Icon className="h-3.5 w-3.5" />
         {label}
       </label>

@@ -60,7 +60,7 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
 
   const input =
     "h-12 w-full rounded-xl border border-ink-200 bg-white px-3.5 text-base text-ink-900 placeholder:text-ink-400 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-500/25";
-  const label = "block text-xs font-bold uppercase tracking-wide text-ink-500";
+  const label = "block text-sm font-semibold text-ink-700";
 
   return (
     <form onSubmit={onSubmit} className="space-y-5">
@@ -69,12 +69,12 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
         <p className="text-sm font-bold text-ink-900">Your details</p>
 
         <label className="block">
-          <span className={label}>Full name *</span>
+          <span className={label}>What is your full name?</span>
           <input name="full_name" defaultValue={profile.full_name ?? ""} required className={`mt-1 ${input}`} />
         </label>
 
         <label className="block">
-          <span className={label}>Phone number *</span>
+          <span className={label}>Your phone number</span>
           <input
             name="phone"
             type="tel"
@@ -105,7 +105,7 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
         <p className="text-sm font-bold text-ink-900">Driver&rsquo;s licence</p>
 
         <div>
-          <span className={label}>Issued in</span>
+          <span className={label}>Where was it issued?</span>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {(["ZW", "ZA"] as const).map((c) => (
               <button
@@ -126,7 +126,7 @@ export function MyProfileForm({ profile }: { profile: MyProfile }) {
         </div>
 
         <label className="block">
-          <span className={label}>Licence number *</span>
+          <span className={label}>Your licence number</span>
           <input
             name="licence_number"
             defaultValue={profile.licence_number === PENDING ? "" : profile.licence_number}

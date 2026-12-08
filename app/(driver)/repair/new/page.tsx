@@ -44,13 +44,8 @@ export default async function NewRepairClaimPage() {
       </Link>
 
       <header>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
-          Repair claim
-        </p>
-        <h1 className="text-2xl font-bold text-ink-900 mt-1">Log a repair expense</h1>
-        <p className="text-sm text-ink-500 mt-1">
-          Photograph the receipt — the accountant reviews and reimburses approved claims.
-        </p>
+        <h1 className="text-2xl font-bold text-ink-900">Paid for a repair?</h1>
+        <p className="text-sm text-ink-500 mt-1">A few quick questions and we&apos;ll pay you back.</p>
       </header>
 
       {vehicles.length === 0 ? (

@@ -269,7 +269,7 @@ function OpenDay(props: Props & { vehicle: MachineVehicle; day: MachineDay }) {
   return (
     <>
       <div className={`rounded-3xl p-4 text-white ${closed ? "bg-emerald-600" : "bg-ink-900"}`}>
-        <p className="text-xs font-bold uppercase tracking-wider opacity-80">{closed ? "Day closed" : "Today — in progress"}</p>
+        <p className="text-xs font-semiboldr opacity-80">{closed ? "Day closed" : "Today — in progress"}</p>
         <p className="mt-1 text-2xl font-extrabold font-plate">
           {fmtReading(day.start_reading)} → {fmtReading(lastReading(day, entries))} {unit}
         </p>

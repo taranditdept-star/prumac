@@ -30,11 +30,10 @@ export function FormSection({
 }
 
 /** Field label used above an input. */
-export function FieldLabel({ children, required }: { children: ReactNode; required?: boolean }) {
+export function FieldLabel({ children }: { children: ReactNode; required?: boolean }) {
   return (
-    <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-ink-500 mb-1.5">
+    <label className="block text-sm font-semibold text-ink-700 mb-1.5">
       {children}
-      {required && <span className="text-orange-500"> *</span>}
     </label>
   );
 }

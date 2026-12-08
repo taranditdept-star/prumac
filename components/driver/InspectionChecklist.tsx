@@ -114,7 +114,7 @@ export function InspectionChecklist({
     <div className="space-y-5">
       {/* Progress strip */}
       <div className="rounded-2xl bg-white border border-ink-200/70 p-4 sticky top-2 z-10 shadow-sm">
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">
+        <p className="text-xs text-ink-400 font-semibold">
           {templateName}
         </p>
         <div className="mt-2 flex items-center gap-3">
@@ -136,8 +136,8 @@ export function InspectionChecklist({
 
       {/* Odometer */}
       <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Odometer reading (km)
+        <Label className="text-base font-semibold text-ink-900">
+          What does the odometer say?
         </Label>
         <Input
           type="number"
@@ -152,7 +152,7 @@ export function InspectionChecklist({
       <div className="space-y-4">
         {grouped.map(([category, group]) => (
           <div key={category} className="rounded-2xl bg-white border border-ink-200/70 overflow-hidden">
-            <p className="px-4 py-2.5 text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold bg-ink-50 border-b border-ink-100">
+            <p className="px-4 py-2.5 text-xs text-ink-400 font-semibold bg-ink-50 border-b border-ink-100">
               {category}
             </p>
             <ul className="divide-y divide-ink-100">
@@ -165,8 +165,8 @@ export function InspectionChecklist({
                         <p className="text-sm font-medium text-ink-900">
                           {it.label}
                           {it.is_critical && (
-                            <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-rose-600">
-                              CRITICAL
+                            <span className="ml-2 text-xs font-semiboldr text-rose-600">
+                              Important
                             </span>
                           )}
                         </p>
@@ -217,8 +217,8 @@ export function InspectionChecklist({
 
       {/* Overall notes */}
       <div className="rounded-2xl bg-white border border-ink-200/70 p-4">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Overall notes (optional)
+        <Label className="text-base font-semibold text-ink-900">
+          Anything else to add? (optional)
         </Label>
         <textarea
           value={notes}

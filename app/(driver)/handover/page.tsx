@@ -45,7 +45,7 @@ export default async function HandoverListPage() {
 
       <header className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">Vehicle</p>
+          <p className="text-xs text-ink-400 font-semibold">Vehicle</p>
           <h1 className="text-2xl font-bold text-ink-900 mt-1">Handovers</h1>
         </div>
         <Link
@@ -58,7 +58,7 @@ export default async function HandoverListPage() {
 
       {incomingPending.length > 0 && (
         <section className="space-y-2">
-          <p className="text-[10px] uppercase tracking-[0.14em] text-orange-600 font-bold px-1">
+          <p className="text-xs text-orange-600 font-semibold px-1">
             Waiting for you to confirm
           </p>
           {incomingPending.map((r) => <HandoverCard key={r.id} r={r} />)}
@@ -66,7 +66,7 @@ export default async function HandoverListPage() {
       )}
 
       <section className="space-y-2">
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold px-1">History</p>
+        <p className="text-xs text-ink-400 font-semibold px-1">History</p>
         {others.length === 0 ? (
           <div className="rounded-3xl bg-white border border-ink-200/70 py-10 text-center">
             <div className="inline-flex h-12 w-12 rounded-2xl bg-ink-100 items-center justify-center mb-2">
