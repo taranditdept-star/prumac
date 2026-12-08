@@ -1,3 +1,4 @@
+import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ChevronRight, Clock, Gauge, Activity, MapPin } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -101,11 +102,8 @@ export default async function DriverHistoryPage() {
   }
 
   return (
-    <div className="px-4 py-5 space-y-5">
-      <div>
-        <h1 className="text-xl font-bold text-ink-900">Trip history</h1>
-        <p className="text-sm text-ink-500 mt-0.5">Every trip you've driven</p>
-      </div>
+    <div className="p-4 pt-2 space-y-4">
+      <FlowHeader title="Trip history" />
 
       {/* Stats */}
       <section className="grid grid-cols-3 gap-3">
