@@ -30,7 +30,7 @@ function fmtMoney(n: number, currency = "USD"): string {
 
 function fmtPeriod(start: string, end: string): string {
   const s = new Date(start);
-  return s.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return s.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", month: "long", year: "numeric" });
 }
 
 export default async function InvoicesPage() {
@@ -150,7 +150,7 @@ export default async function InvoicesPage() {
                   {
                     label: "Issued",
                     value: inv.issued_at
-                      ? new Date(inv.issued_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                      ? new Date(inv.issued_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" })
                       : "—",
                   },
                   {
@@ -195,7 +195,7 @@ export default async function InvoicesPage() {
                       <p className="font-plate font-semibold text-ink-900 text-xs">{inv.invoice_number}</p>
                       {inv.issued_at && (
                         <p className="text-[10px] uppercase tracking-wider text-ink-400 font-bold mt-0.5">
-                          Issued {new Date(inv.issued_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          Issued {new Date(inv.issued_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" })}
                         </p>
                       )}
                     </Link>

@@ -155,6 +155,9 @@ export function MachineLog(props: Props) {
 function Picker({ vehicles }: { vehicles: MachineVehicle[] }) {
   return (
     <div className="space-y-4 pb-8">
+      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
+        <ArrowLeft className="h-4 w-4" /> Home
+      </Link>
       <h1 className="text-2xl font-extrabold text-ink-900">Which machine today?</h1>
       {vehicles.length === 0 && <p className="text-ink-500">No machines set up yet. Ask the office.</p>}
       <div className="grid gap-3">

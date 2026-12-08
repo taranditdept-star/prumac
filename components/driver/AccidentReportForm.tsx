@@ -1,5 +1,6 @@
 "use client";
 
+import { SeverityPicker } from "@/components/primitives/SeverityPicker";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -146,25 +147,7 @@ export function AccidentReportForm({ vehicle, activeTripId }: AccidentReportForm
     <form ref={formRef} onSubmit={handleSubmit} onInput={scheduleSave} className="space-y-4">
       {/* 1 · Severity */}
       <FormSection step={1} title="How serious is it?">
-        <div className="grid grid-cols-2 gap-2.5">
-          {SEVERITIES.map((s) => {
-            const c = colorMap[s.color];
-            const active = severity === s.value;
-            return (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setSeverity(s.value)}
-                className={`text-left rounded-2xl border-2 p-3 transition-all active:scale-[0.98] ${
-                  active ? `${c.bg} ${c.border}` : "bg-white border-ink-200"
-                }`}
-              >
-                <p className={`text-sm font-bold ${active ? c.text : "text-ink-900"}`}>{s.label}</p>
-                <p className="text-[10px] text-ink-500 mt-0.5 leading-tight">{s.desc}</p>
-              </button>
-            );
-          })}
-        </div>
+        <SeverityPicker options={SEVERITIES} value={severity} onChange={setSeverity} />
       </FormSection>
 
       {/* 2 · When & where */}

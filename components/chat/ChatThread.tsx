@@ -31,7 +31,7 @@ function lastSeenText(iso: string | null): string {
   const mins = Math.max(Math.floor((Date.now() - new Date(iso).getTime()) / 60000), 1);
   if (mins < 60) return `last seen ${mins}m ago`;
   if (mins < 1440) return `last seen ${Math.floor(mins / 60)}h ago`;
-  return `last seen ${new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`;
+  return `last seen ${new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short" })}`;
 }
 function firstName(name: string): string {
   return (name.split(" ")[0] || name).replace(/[^A-Za-z0-9]/g, "");
@@ -41,7 +41,7 @@ function dayLabel(iso: string): string {
   const key = d.toLocaleDateString("en-CA");
   if (key === new Date().toLocaleDateString("en-CA")) return "Today";
   if (key === new Date(Date.now() - 86400000).toLocaleDateString("en-CA")) return "Yesterday";
-  return d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  return d.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 function roleLabel(role: string | null): string {
   if (!role) return "";

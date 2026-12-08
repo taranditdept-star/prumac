@@ -86,7 +86,7 @@ function weeklyActivity(rows: TripActivityRow[]): { day: string; trips: number; 
     return {
       startMs: start.getTime(),
       endMs: start.getTime() + 7 * 86_400_000,
-      day: start.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+      day: start.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" }),
       trips: 0,
       km: 0,
     };

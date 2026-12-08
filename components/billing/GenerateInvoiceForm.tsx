@@ -40,7 +40,7 @@ export function GenerateInvoiceForm({ subsidiaries }: GenerateInvoiceFormProps) 
 
   const periodLabel = useMemo(() => {
     if (!periodStart) return "";
-    return new Date(periodStart).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    return new Date(periodStart).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", month: "long", year: "numeric" });
   }, [periodStart]);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

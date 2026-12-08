@@ -46,9 +46,21 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
   }, [driverId]);
 
   const free = vehicles.filter((v) => !busy[v.id]);
-  const [selectedId, setSelectedId] = useState<string | null>(
-    free.length === 1 ? free[0].id : null,
-  );
+  // Drivers are in a hurry: preselect the vehicle they used last on this
+  // phone, else their assigned one (listed first), and collapse the list.
+  const [selectedId, setSelectedIdState] = useState<string | null>(free[0]?.id ?? null);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    const last = localStorage.getItem("prumac:last-vehicle");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (last && free.some((v) => v.id === last)) setSelectedIdState(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const setSelectedId = (id: string) => {
+    setSelectedIdState(id);
+    setPicking(false);
+    try { localStorage.setItem("prumac:last-vehicle", id); } catch { /* private mode */ }
+  };
   const selected = free.find((v) => v.id === selectedId) ?? null;
   const multiple = vehicles.length > 1;
 
@@ -57,7 +69,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {free.length === 0 && vehicles.length > 0 && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4">
           <p className="text-sm font-bold text-amber-900">Every vehicle is out right now</p>
@@ -67,7 +79,21 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
           </p>
         </div>
       )}
-      {multiple ? (
+      {multiple && selected && !picking ? (
+        <div className="rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100/40 border border-orange-200 p-3 flex items-center gap-3 animate-in fade-in duration-200">
+          <PlateBadge plate={selected.plate_number} country={selected.plate_country} />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-ink-900 truncate">{selected.make} {selected.model}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPicking(true)}
+            className="h-10 px-3 rounded-xl bg-white border border-orange-200 text-sm font-bold text-orange-700 active:scale-95 transition-transform"
+          >
+            Change
+          </button>
+        </div>
+      ) : multiple ? (
         <div>
           <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-2 px-1">
             Which vehicle today?
@@ -82,7 +108,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
                   type="button"
                   disabled={Boolean(takenBy)}
                   onClick={() => setSelectedId(v.id)}
-                  className={`flex min-h-16 items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                  className={`flex min-h-14 items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all ${
                     takenBy
                       ? "border-ink-200/70 bg-ink-50 opacity-70 cursor-not-allowed"
                       : active

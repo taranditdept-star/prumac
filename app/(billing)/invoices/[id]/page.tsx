@@ -51,7 +51,7 @@ function money(n: number, currency = "USD"): string {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
     day: "numeric", month: "short", year: "numeric",
   });
 }
@@ -132,7 +132,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-300">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                {new Date(invoice.period_start).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+                {new Date(invoice.period_start).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", month: "long", year: "numeric" })}
               </span>
               {invoice.subsidiaries?.country && (
                 <span className="inline-flex items-center gap-1.5">

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { CardList, RecordCard } from "@/components/primitives/RecordCard";
 import type { AuditEntry } from "@/types/domain";
+import { EventsView } from "./EventsView";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ function ago(iso: string): string {
   if (m < 60) return `${m}m ago`;
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 
 function fmtVal(v: unknown): string {
@@ -32,10 +33,39 @@ function fmtVal(v: unknown): string {
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ table?: string; op?: string }>;
+  searchParams: Promise<{ table?: string; op?: string; view?: string; entity?: string; actor?: string; from?: string; to?: string; q?: string }>;
 }) {
   await requireRole("admin");
   const sp = await searchParams;
+  const view = sp.view === "rows" || sp.table || sp.op ? "rows" : "events";
+  const tabs = (
+    <div className="flex gap-2">
+      {[
+        ["events", "Who did what"],
+        ["rows", "Raw row changes"],
+      ].map(([k, l]) => (
+        <a
+          key={k}
+          href={`/audit?view=${k}`}
+          className={`h-9 inline-flex items-center px-4 rounded-xl text-sm font-semibold border ${view === k ? "bg-ink-900 text-white border-ink-900" : "bg-white text-ink-700 border-ink-200"}`}
+        >
+          {l}
+        </a>
+      ))}
+    </div>
+  );
+  if (view === "events") {
+    return (
+      <div className="p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto">
+        <div>
+          <h1 className="text-2xl lg:text-3xl font-bold text-ink-900 tracking-tight">Audit log</h1>
+          <p className="text-sm text-ink-500 mt-1">Who changed what on trips, vehicles, drivers and finance. Passwords are never recorded.</p>
+        </div>
+        {tabs}
+        <EventsView sp={sp} />
+      </div>
+    );
+  }
   const supabase = await createClient();
 
   const [{ data: entries }, { data: tables }] = await Promise.all([
@@ -59,9 +89,11 @@ export default async function AuditPage({
         <h1 className="text-2xl lg:text-3xl font-bold text-ink-900 tracking-tight">Audit log</h1>
         <p className="text-sm text-ink-500 mt-1">Every change across the platform, with before/after detail</p>
       </div>
+      {tabs}
 
       {/* Filters (GET form — no client JS needed) */}
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white border border-ink-200/70 p-4">
+        <input type="hidden" name="view" value="rows" />
         <div className="space-y-1.5">
           <label htmlFor="table" className="text-[10px] uppercase tracking-[0.12em] text-ink-400 font-bold flex items-center gap-1">
             <Filter className="h-3 w-3" /> Table

@@ -4,6 +4,24 @@ import { EXTRA_WRITE_TOOLS } from "./write-tools";
 import { understand } from "./nlu";
 import { resolveRanker } from "./rankings";
 import type { Reply } from "./shared";
+import {
+  openTripsAnswer, notLoggingAnswer, serviceDueAnswer, topDistancesAnswer, machineHoursAnswer, complianceAnswer,
+} from "./insight-tools";
+
+/**
+ * Newer data-grounded intents, English and common Shona phrasings.
+ * (nzendo/rwendo = trip(s), kuvhurika = open, kunyora = write/log, nhasi =
+ * today, kure = far, maawa/maora = hours, mota/marori = cars/lorries.)
+ */
+export function matchInsight(t: string): "open_trips" | "not_logging" | "service_due" | "top_distance" | "machine_hours" | "compliance" | null {
+  if (/\b(compliance|compliant|score|scores|mamaki|mamakisi|maraki)\b/.test(t)) return "compliance";
+  if (/\b(machine|engine)\s+hours?\b|\bhours?\s+(today|nhasi)\b|\b(maawa|maora|maawazi)\b|\b(tlb|excavator)s?\b.*\b(today|nhasi|hours?)\b/.test(t)) return "machine_hours";
+  if (/\b(service|servis|serivhisi|licen[cs]e disc|licen[cs]es?\b.*(vehicle|car|mota)|insurance|inishuwarenzi|inshuwarenzi|due for service|overdue service)\b/.test(t) && !/\bdriver'?s? licen/.test(t)) return "service_due";
+  if (/\bopen trips?\b|\btrips?\s+(still\s+)?(open|running|not ended|not closed)\b|\b(nzendo|rwendo|matrip)\b.*\b(dzakavhurika|rwakavhurika|akavhurika|kuvhurika|dzisina kuvharwa|risina kuvharwa)\b|\bhaana kuvhara\b/.test(t)) return "open_trips";
+  if (/\b(not|isn'?t|aren'?t|hasn'?t|haven'?t|didn'?t|never)\s+(been\s+)?(logg?ing|logged|log)\b(?!\s+(in|on)\b)|\bnot logging trips\b|\b(asiri kunyora|vasiri kunyora|havasi kunyora|haasi kunyora|vasinganyore|asinganyore|havana kunyora|haana kunyora)\b|\bwhatsapp\b.*\b(app|mismatch)\b|\bmismatch\b/.test(t)) return "not_logging";
+  if (/\btop distances?\b|\b(furthest|farthest|longest distance|most km|most kilomet)\b|\b(akafamba kure|vakafamba kure|kure kure|famba kure)\b/.test(t)) return "top_distance";
+  return null;
+}
 
 // Chitsano's brain — a free, built-in rules engine. It reads the manager's
 // message, works out intent from keywords, and either answers from live data
@@ -155,6 +173,27 @@ export async function ask(raw: string, opts?: { allowFinance?: boolean }): Promi
       return { type: "proposal", text: "", proposal: { action: "set_vehicle_pool", ...p } };
     } catch (e) {
       return msg(err(e));
+    }
+  }
+
+  // ── INSIGHTS (data-grounded, English + Shona) ──────────────────────────────
+  const insight = matchInsight(t);
+  if (insight) {
+    try {
+      switch (insight) {
+        case "open_trips": return msg(await openTripsAnswer());
+        case "not_logging": return msg(await notLoggingAnswer());
+        case "service_due": return msg(await serviceDueAnswer());
+        case "machine_hours": return msg(await machineHoursAnswer());
+        case "top_distance":
+          return msg(await topDistancesAnswer(/\b(today|nhasi)\b/.test(t) ? "today" : /\b(week|vhiki|svondo)\b/.test(t) ? "week" : "month"));
+        case "compliance": {
+          const rest = t.replace(/\b(what|whats|what's|is|the|compliance|compliant|score|scores|for|of|driver|mamaki|mamakisi|maraki|ndeapi|aya|show|me|please)\b/g, " ").replace(/[?.!,]/g, " ").replace(/\s+/g, " ").trim();
+          return msg(await complianceAnswer(rest));
+        }
+      }
+    } catch {
+      return msg("I couldn't read that data just now — please try again in a moment.");
     }
   }
 

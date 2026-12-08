@@ -40,9 +40,9 @@ function fmtListTime(iso: string | null): string {
   if (!iso) return "";
   const d = new Date(iso);
   const key = d.toLocaleDateString("en-CA");
-  if (key === new Date().toLocaleDateString("en-CA")) return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (key === new Date().toLocaleDateString("en-CA")) return d.toLocaleTimeString("en-GB", { timeZone: "Africa/Harare", hour: "2-digit", minute: "2-digit" });
   if (key === new Date(Date.now() - 86400000).toLocaleDateString("en-CA")) return "Yesterday";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short" });
 }
 const AV = ["bg-orange-500", "bg-emerald-500", "bg-sky-500", "bg-violet-500", "bg-rose-500", "bg-amber-500", "bg-teal-500"];
 function avatarColor(key: string | null): string {
@@ -57,11 +57,14 @@ export function ChatWidget({
   currentName,
   isManager = false,
   offsetClass = "bottom-6",
+  hideFab = false,
 }: {
   currentProfileId: string;
   currentName: string;
   isManager?: boolean;
   offsetClass?: string;
+  /** Opened from a header button instead of a floating bubble. */
+  hideFab?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("list");
@@ -262,9 +265,22 @@ export function ChatWidget({
 
   const activeFresh = active ? conversations.find((c) => c.conversation_id === active.conversation_id) ?? active : null;
 
+  // Header chat button (driver app) opens this via a window event, and is
+  // told the unread count the same way.
+  const openRef = useRef<() => void>(() => {});
+  openRef.current = () => { setOpen(true); refreshList(); };
+  useEffect(() => {
+    const h = () => openRef.current();
+    window.addEventListener("prumac:open-chat", h);
+    return () => window.removeEventListener("prumac:open-chat", h);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("prumac:chat-unread", { detail: totalUnread }));
+  }, [totalUnread]);
+
   return (
     <>
-      {!open && (
+      {!open && !hideFab && (
         <button
           type="button"
           onClick={() => {

@@ -34,6 +34,10 @@ import {
   Smartphone,
   KeyRound,
   Tractor,
+  Car,
+  BellRing,
+  ShieldCheck,
+  MessageSquareWarning,
 } from "lucide-react";
 import type { AppRole } from "@/types/domain";
 
@@ -50,6 +54,7 @@ const SECTIONS = [
       { href: "/trips", label: "Trips", icon: Map, roles: ALL },
       { href: "/trips/log", label: "Log mileage", icon: ClipboardList, roles: ALL },
       { href: "/machine-logs", label: "Machine logs", icon: Tractor, roles: ALL },
+      { href: "/fleet-types", label: "By vehicle type", icon: Car, roles: ALL },
     ],
   },
   {
@@ -59,6 +64,7 @@ const SECTIONS = [
       { href: "/drivers", label: "Drivers", icon: Users, roles: ALL },
       { href: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ALL },
       { href: "/drivers/scorecards", label: "Scorecards", icon: Trophy, roles: ALL },
+      { href: "/drivers/compliance", label: "Compliance", icon: ShieldCheck, roles: ALL },
       { href: "/drivers/leave", label: "Leave", icon: CalendarDays, roles: ALL },
       { href: "/password-resets", label: "Password resets", icon: KeyRound, roles: ALL },
       { href: "/handovers", label: "Handovers", icon: ArrowLeftRight, roles: ALL },
@@ -69,6 +75,7 @@ const SECTIONS = [
     items: [
       { href: "/maintenance", label: "Maintenance", icon: Wrench, roles: ALL },
       { href: "/maintenance/schedule", label: "Service schedule", icon: CalendarClock, roles: ALL },
+      { href: "/reminders", label: "Service & licence", icon: BellRing, roles: ALL },
       { href: "/fuel", label: "Fuel", icon: Fuel, roles: ALL },
       { href: "/parts", label: "Parts & inventory", icon: Package, roles: ALL },
       { href: "/tyres", label: "Tyres", icon: CircleDot, roles: ALL },
@@ -93,6 +100,7 @@ const SECTIONS = [
       { href: "/vehicles/lifecycle", label: "Depreciation", icon: Banknote, roles: ALL },
       { href: "/reports", label: "Reports", icon: BarChart3, roles: ["admin"] },
       { href: "/reports/not-logging", label: "Not logging in app", icon: Smartphone, roles: ALL },
+      { href: "/reports/mismatch", label: "WhatsApp vs app", icon: MessageSquareWarning, roles: ALL },
       { href: "/audit", label: "Audit log", icon: ScrollText, roles: ["admin"] },
       { href: "/admin/users", label: "Accounts", icon: UserCog, roles: ["admin"] },
       { href: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },

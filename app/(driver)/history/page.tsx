@@ -30,7 +30,7 @@ function monthKey(iso: string | null): string {
 }
 function dayLabel(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", weekday: "short", day: "numeric", month: "short" });
 }
 
 export default async function DriverHistoryPage() {

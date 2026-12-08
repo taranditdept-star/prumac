@@ -7,6 +7,7 @@ import { signOut } from "@/actions/auth";
 import { GlobalSearch } from "@/components/ops/GlobalSearch";
 import { useMobileNav } from "@/components/ops/mobile-nav";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { ProfileRow } from "@/types/domain";
 
 export function OpsTopBar({
@@ -44,6 +45,7 @@ export function OpsTopBar({
       <GlobalSearch />
 
       <div className="flex items-center gap-2 ml-4">
+        <ThemeToggle className="h-10 w-10 rounded-xl bg-ink-50 hover:bg-ink-100 flex items-center justify-center text-ink-500 hover:text-ink-900 transition-colors" />
         <Link
           href="/vehicles/new"
           className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-ink-900 text-white text-sm font-medium hover:bg-ink-800 transition-colors"

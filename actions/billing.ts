@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/session";
+import { logAudit } from "@/lib/audit/log";
 import { uuid } from "@/lib/validation/uuid";
 
 export type ActionResult<T = void> =
@@ -36,6 +37,7 @@ export async function generateInvoice(formData: FormData): Promise<ActionResult<
   });
   if (error) return { error: error.message };
 
+  await logAudit({ entity: "finance", entityId: String(data), action: "invoice.generate", summary: `Generated invoice ${parsed.data.period_start} → ${parsed.data.period_end}`, details: parsed.data });
   revalidatePath("/invoices");
   redirect(`/invoices/${data}`);
 }
@@ -61,6 +63,7 @@ export async function issueInvoice(invoiceId: string): Promise<ActionResult> {
     .eq("status", "draft");
 
   if (error) return { error: error.message };
+  await logAudit({ entity: "finance", entityId: invoiceId, action: "invoice.issue", summary: "Issued invoice" });
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
   return { success: true };
@@ -86,6 +89,7 @@ export async function voidInvoice(formData: FormData): Promise<ActionResult> {
     .eq("id", invoiceId);
 
   if (error) return { error: error.message };
+  await logAudit({ entity: "finance", entityId: invoiceId, action: "invoice.void", summary: `Voided invoice: ${reason}`, details: { reason } });
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
   return { success: true };
@@ -124,6 +128,7 @@ export async function recordPayment(formData: FormData): Promise<ActionResult> {
       recorded_by: profile.id,
     });
   if (insErr) return { error: insErr.message };
+  await logAudit({ entity: "finance", entityId: parsed.data.invoice_id, action: "invoice.payment", summary: `Recorded payment ${parsed.data.amount}`, details: parsed.data });
 
   // The invoice_payments_recalc trigger (0005_finance.sql) recomputes
   // amount_paid + status atomically within the insert — do NOT recompute here

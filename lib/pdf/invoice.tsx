@@ -153,13 +153,13 @@ function money(n: number, currency: string): string {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
     day: "numeric", month: "short", year: "numeric",
   });
 }
 
 function fmtMonth(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", month: "long", year: "numeric" });
 }
 
 export function InvoicePdf({ data }: { data: InvoiceData }) {
@@ -332,7 +332,7 @@ export function InvoicePdf({ data }: { data: InvoiceData }) {
 
         <Text style={styles.footer}>
           PRUMAC FLEET PLATFORM · {data.invoice_number} ·
-          Generated {new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+          Generated {new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" })}
         </Text>
       </Page>
     </Document>

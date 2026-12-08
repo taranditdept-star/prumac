@@ -19,7 +19,7 @@ interface LeaveRow {
 }
 
 function fmt(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 function days(a: string, b: string): number {
   return Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000) + 1;

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/session";
+import { logAudit } from "@/lib/audit/log";
 
 export type FinanceResult = { error: string } | { success: true };
 
@@ -51,6 +52,11 @@ export async function createJournalEntry(formData: FormData): Promise<FinanceRes
     return { error: `Could not save the lines: ${lErr.message}` };
   }
 
+  await logAudit({
+    entity: "finance", entityId: entry.id, action: "journal.create",
+    summary: `Posted journal ${reference ?? ""} ${entry_date} · ${totalDr.toFixed(2)}`.replace(/\s+/g, " "),
+    details: { entry_date, memo, reference, lines: clean },
+  });
   revalidatePath("/finance", "layout");
   return { success: true };
 }
@@ -58,8 +64,10 @@ export async function createJournalEntry(formData: FormData): Promise<FinanceRes
 export async function deleteJournalEntry(id: string): Promise<FinanceResult> {
   await requireRole("fleet_manager", "admin");
   const supabase = await createClient();
+  const { data: before } = await supabase.schema("app").from("journal_entries").select("entry_date, memo, reference").eq("id", id).maybeSingle();
   const { error } = await supabase.schema("app").from("journal_entries").delete().eq("id", id);
   if (error) return { error: error.message };
+  await logAudit({ entity: "finance", entityId: id, action: "journal.delete", summary: "Deleted journal entry", details: { before } });
   revalidatePath("/finance", "layout");
   return { success: true };
 }
@@ -88,6 +96,11 @@ export async function upsertAccount(formData: FormData): Promise<FinanceResult> 
     const { error } = await supabase.schema("app").from("chart_of_accounts").insert({ code, name, type, subtype, normal_balance, is_active });
     if (error) return { error: error.message };
   }
+  await logAudit({
+    entity: "finance", entityId: id, action: id ? "account.update" : "account.create",
+    summary: `${id ? "Edited" : "Added"} account ${code} ${name}`,
+    details: { code, name, type, subtype, normal_balance, is_active },
+  });
   revalidatePath("/finance/accounts");
   return { success: true };
 }

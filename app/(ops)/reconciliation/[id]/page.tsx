@@ -191,7 +191,7 @@ export default async function ReconciliationDetailPage({
         <p className="text-sm text-ink-500">
           Computed{" "}
           {rec
-            ? new Date(rec.computed_at).toLocaleString("en-GB", {
+            ? new Date(rec.computed_at).toLocaleString("en-GB", { timeZone: "Africa/Harare",
                 day: "numeric",
                 month: "short",
                 year: "numeric",

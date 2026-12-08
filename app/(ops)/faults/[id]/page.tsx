@@ -103,7 +103,7 @@ export default async function FaultDetailPage({ params }: { params: Promise<{ id
             )}
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              {new Date(fault.reported_at).toLocaleString("en-GB", {
+              {new Date(fault.reported_at).toLocaleString("en-GB", { timeZone: "Africa/Harare",
                 day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
               })}
             </span>
@@ -193,7 +193,7 @@ function TLI({
       <div className="flex-1 pt-1">
         <p className="text-sm font-semibold text-ink-900">{label}</p>
         <p className="text-[11px] text-ink-500 mt-0.5">
-          {new Date(ts).toLocaleString("en-GB", {
+          {new Date(ts).toLocaleString("en-GB", { timeZone: "Africa/Harare",
             day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
           })}
         </p>

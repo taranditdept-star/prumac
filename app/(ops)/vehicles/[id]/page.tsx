@@ -261,7 +261,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
         } />
         <KeyFact label="Acquired" value={
           vehicle.acquired_at
-            ? new Date(vehicle.acquired_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+            ? new Date(vehicle.acquired_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" })
             : "—"
         } />
       </div>
@@ -466,7 +466,7 @@ export default async function VehicleDetailPage({ params }: { params: Promise<{ 
                 </div>
                 <History className="h-3.5 w-3.5 text-ink-300 shrink-0" />
                 <span className="text-xs text-ink-400 shrink-0">
-                  {new Date(e.occurred_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  {new Date(e.occurred_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" })}
                 </span>
               </div>
             ))}

@@ -3,11 +3,8 @@
 import { useEffect, useState } from "react";
 import { Download, X, Share, Plus, Wifi, Bell, Zap } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { setStoredInstallEvent, type BeforeInstallPromptEvent } from "@/components/pwa/install-store";
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 // Re-prompt every session (sessionStorage), but a hard "Don't show again"
 // suppresses it for good (localStorage).
@@ -27,8 +24,16 @@ export function InstallPrompt() {
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
     if (standalone) return; // already installed — nothing to do
-    if (localStorage.getItem(FOREVER_KEY) === "1") return;
-    if (sessionStorage.getItem(SESSION_KEY) === "1") return;
+    // Always keep the browser's install event, even when the pop-up is
+    // dismissed, so the "Install app" button on Profile can still use it.
+    const keep = (e: Event) => {
+      e.preventDefault();
+      setStoredInstallEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", keep);
+    const dismissed =
+      localStorage.getItem(FOREVER_KEY) === "1" || sessionStorage.getItem(SESSION_KEY) === "1";
+    if (dismissed) return () => window.removeEventListener("beforeinstallprompt", keep);
 
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (ios) {
@@ -48,6 +53,7 @@ export function InstallPrompt() {
     window.addEventListener("beforeinstallprompt", onBIP);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      window.removeEventListener("beforeinstallprompt", keep);
       window.removeEventListener("beforeinstallprompt", onBIP);
       window.removeEventListener("appinstalled", onInstalled);
     };

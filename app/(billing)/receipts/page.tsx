@@ -22,7 +22,7 @@ interface PaymentRow {
 const money = (n: number) =>
   `USD ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  iso ? new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short", year: "numeric" }) : "—";
 
 export default async function ReceiptsPage() {
   await requireRole("admin", "fleet_manager");

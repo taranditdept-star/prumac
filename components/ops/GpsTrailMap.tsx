@@ -124,10 +124,10 @@ export function GpsTrailMap({ points, height = 320 }: GpsTrailMapProps) {
       <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] uppercase tracking-[0.14em] font-bold text-slate-400">
         <span>GPS trail · {points.length} pings</span>
         <span>
-          {points[0]?.recorded_at && new Date(points[0].recorded_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+          {points[0]?.recorded_at && new Date(points[0].recorded_at).toLocaleTimeString("en-GB", { timeZone: "Africa/Harare", hour: "2-digit", minute: "2-digit" })}
           {" → "}
           {points[points.length - 1]?.recorded_at &&
-            new Date(points[points.length - 1].recorded_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+            new Date(points[points.length - 1].recorded_at).toLocaleTimeString("en-GB", { timeZone: "Africa/Harare", hour: "2-digit", minute: "2-digit" })}
         </span>
       </div>
     </div>

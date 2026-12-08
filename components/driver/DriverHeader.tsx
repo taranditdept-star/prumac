@@ -4,13 +4,14 @@ import { useState, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { LogOut, Phone, IdCard, X, ShieldCheck, UserPen, ChevronRight, Building2 } from "lucide-react";
+import { LogOut, Phone, IdCard, X, ShieldCheck, UserPen, ChevronRight, Building2, MessageCircle } from "lucide-react";
 import { signOut } from "@/actions/auth";
 import { flush, clearOutbox } from "@/lib/offline/outbox";
 import { Logo } from "@/components/brand/Logo";
 import { useDriverLang } from "@/lib/i18n/driver";
 import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 interface DriverHeaderProps {
   fullName: string | null;
@@ -73,7 +74,7 @@ export function DriverHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-ink-100/70 px-4 py-3">
+      <header className="sticky top-0 z-30 bg-[var(--background)]/80 backdrop-blur-xl px-4 pt-3 pb-2">
         <div className="flex items-center justify-between gap-3">
           {/* Avatar + greeting */}
           <button
@@ -95,22 +96,10 @@ export function DriverHeader({
             </div>
           </button>
 
-          {/* Right-side actions */}
+          {/* Right-side actions: only what drivers need at a glance. */}
           <div className="flex items-center gap-2">
-            <LangToggle />
+            <ChatHeaderButton />
             <NotificationBell audience="driver" initialCount={alertCount} tone="driver" />
-
-            {/* Sign out */}
-            <button
-              type="button"
-              onClick={handleSignOut}
-              disabled={isPending}
-              aria-label={t("signOut")}
-              title={t("signOut")}
-              className="h-11 w-11 rounded-2xl bg-rose-50 hover:bg-rose-100 flex items-center justify-center text-rose-600 active:scale-95 transition-all disabled:opacity-50"
-            >
-              <LogOut className="h-5 w-5" />
-            </button>
           </div>
         </div>
       </header>
@@ -219,6 +208,15 @@ export function DriverHeader({
                   </Link>
                 )}
 
+                <div className="mt-4 flex items-center justify-between rounded-2xl border border-ink-200 px-4 h-14">
+                  <span className="text-sm font-bold text-ink-900">Language</span>
+                  <LangToggle />
+                </div>
+                <div className="mt-2 flex items-center justify-between rounded-2xl border border-ink-200 px-4 h-14">
+                  <span className="text-sm font-bold text-ink-900">Dark mode</span>
+                  <ThemeToggle className="h-10 w-10 rounded-xl bg-ink-50 flex items-center justify-center text-ink-600 active:scale-95 transition-all" />
+                </div>
+
                 <div className="mt-4"><HelpContact variant="card" /></div>
 
                 {/* Sign out */}
@@ -268,5 +266,29 @@ function InfoRow({
         </p>
       </div>
     </div>
+  );
+}
+
+function ChatHeaderButton() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const h = (e: Event) => setUnread(Number((e as CustomEvent).detail) || 0);
+    window.addEventListener("prumac:chat-unread", h);
+    return () => window.removeEventListener("prumac:chat-unread", h);
+  }, []);
+  return (
+    <button
+      type="button"
+      aria-label="Messages"
+      onClick={() => window.dispatchEvent(new Event("prumac:open-chat"))}
+      className="relative h-11 w-11 rounded-full bg-white border border-ink-200/70 shadow-sm flex items-center justify-center text-ink-700 active:scale-90 transition-transform"
+    >
+      <MessageCircle className="h-5 w-5" />
+      {unread > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-rose-500 px-1 text-[10px] font-bold text-white">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </button>
   );
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireRole } from "@/lib/auth/session";
+import { logAudit, diff } from "@/lib/audit/log";
 import { vehicleSchema, vehicleUpdateSchema } from "@/lib/validation/vehicle";
 
 export type ActionResult<T = void> = { error: string } | { success: true; data?: T };
@@ -30,6 +31,7 @@ export async function createVehicle(formData: FormData): Promise<ActionResult<{ 
     return { error: error.message };
   }
 
+  await logAudit({ entity: "vehicle", entityId: data.id, action: "create", summary: `Added vehicle ${parsed.data.plate_number ?? ""}`.trim(), details: parsed.data as Record<string, unknown> });
   revalidatePath("/vehicles");
   redirect(`/vehicles/${data.id}`);
 }
@@ -44,6 +46,7 @@ export async function updateVehicle(formData: FormData): Promise<ActionResult> {
 
   const { id, ...fields } = parsed.data;
   const supabase = await createClient();
+  const { data: before } = await supabase.schema("app").from("vehicles").select("*").eq("id", id).maybeSingle();
   const { error } = await supabase
     .schema("app")
     .from("vehicles")
@@ -52,6 +55,12 @@ export async function updateVehicle(formData: FormData): Promise<ActionResult> {
 
   if (error) return { error: error.message };
 
+  const changes = diff(before as Record<string, unknown> | null, fields as Record<string, unknown>);
+  await logAudit({
+    entity: "vehicle", entityId: id, action: "update",
+    summary: `Edited vehicle ${(before as { plate_number?: string } | null)?.plate_number ?? ""} · ${Object.keys(changes).join(", ") || "no changes"}`,
+    details: { changes },
+  });
   revalidatePath(`/vehicles/${id}`);
   revalidatePath("/vehicles");
   return { success: true };
@@ -90,6 +99,7 @@ export async function setVehicleStatus(
   const { error } = await supabase.schema("app").from("vehicles").update({ status }).eq("id", vehicleId);
   if (error) return { error: error.message };
 
+  await logAudit({ entity: "vehicle", entityId: vehicleId, action: "status", summary: `Vehicle status ${veh.status} → ${status}`, details: { from: veh.status, to: status } });
   revalidatePath(`/vehicles/${vehicleId}`);
   revalidatePath("/vehicles");
   revalidatePath("/live");
@@ -106,6 +116,7 @@ export async function reinstateVehicle(vehicleId: string): Promise<ActionResult>
     .update({ status: "available", decommissioned_at: null, decommission_reason: null })
     .eq("id", vehicleId);
   if (error) return { error: error.message };
+  await logAudit({ entity: "vehicle", entityId: vehicleId, action: "reinstate", summary: "Vehicle reinstated" });
 
   revalidatePath(`/vehicles/${vehicleId}`);
   revalidatePath("/vehicles");
@@ -131,6 +142,7 @@ export async function decommissionVehicle(
     .eq("id", vehicleId);
 
   if (error) return { error: error.message };
+  await logAudit({ entity: "vehicle", entityId: vehicleId, action: "decommission", summary: `Vehicle decommissioned: ${reason}`, details: { reason } });
 
   revalidatePath(`/vehicles/${vehicleId}`);
   revalidatePath("/vehicles");
@@ -165,6 +177,7 @@ export async function deleteVehicle(vehicleId: string): Promise<ActionResult> {
     }
     return { error: error.message };
   }
+  await logAudit({ entity: "vehicle", entityId: vehicleId, action: "delete", summary: "Vehicle deleted" });
 
   revalidatePath("/vehicles");
   return { success: true };

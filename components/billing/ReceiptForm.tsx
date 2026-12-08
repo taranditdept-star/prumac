@@ -23,7 +23,7 @@ export interface CustomerOption {
 const money = (n: number, ccy = "USD") =>
   `${ccy} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  iso ? new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short", year: "numeric" }) : "—";
 
 /**
  * Shows exactly which invoices a receipt will settle BEFORE it is saved.

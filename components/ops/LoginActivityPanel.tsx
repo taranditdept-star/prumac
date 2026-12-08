@@ -23,11 +23,11 @@ function fmtLastLogin(iso: string | null, days: number | null): string {
   if (days === 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 30) return `${days} days ago`;
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 function fmtTripDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short" });
 }
 function roleLabel(role: string): string {
   return role === "fleet_manager" ? "Manager" : role.charAt(0).toUpperCase() + role.slice(1);

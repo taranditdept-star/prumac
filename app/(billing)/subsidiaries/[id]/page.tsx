@@ -42,11 +42,11 @@ function money(n: number, c = "USD"): string {
 }
 
 function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 
 function fmtMonth(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", month: "short", year: "numeric" });
 }
 
 export default async function SubsidiaryDetailPage({ params }: { params: Promise<{ id: string }> }) {

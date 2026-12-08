@@ -31,7 +31,7 @@ function harareToday(): string {
 }
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short", year: "numeric" });
 }
 
 // ── Shared lookups ───────────────────────────────────────────────────────────
@@ -392,4 +392,12 @@ And I can do these for you (I'll always ask you to confirm first):
 • Log a transport job — "log a job for CT Mining from Harare to Gwanda 420km"
 • Price a run — "what would we charge CT Mining for 420km in AGH 5221?"
 • Record money in — "Flora Gas paid 12000 today by transfer"
-• Move a fault along — "resolve the fault on AHO 3790"`;
+• Move a fault along — "resolve the fault on AHO 3790"
+
+More from today's data (English or Shona):
+• Open trips — "open trips" / "nzendo dzakavhurika"
+• Who isn't logging — "who isn't logging?" / "ndiani asiri kunyora?"
+• Service & licences — "what's due for service?" / "mota dziri kuda servis"
+• Top distances — "top distances this week" / "ndiani akafamba kure nhasi?"
+• Machine hours today — "machine hours today" / "maawa emachina nhasi"
+• Compliance — "compliance scores" or "compliance for Alec" / "mamaki"`;

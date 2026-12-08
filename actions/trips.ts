@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireAuth, requireRole } from "@/lib/auth/session";
+import { logAudit, diff } from "@/lib/audit/log";
 import { isDrivingSelf } from "@/lib/auth/driver";
 import {
   tripStartSchema,
@@ -184,6 +185,11 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
     .update({ status: "on_trip" })
     .eq("id", parsed.data.vehicle_id);
 
+  await logAudit({
+    entity: "trip", entityId: data.id, action: "start",
+    summary: `Trip started at ${entered} km${drivingSelf ? "" : " (office)"}`,
+    details: { vehicle_id: parsed.data.vehicle_id, driver_id: parsed.data.driver_id, start_odometer_km: entered, warning: issue?.code ?? null },
+  });
   revalidatePath("/trips");
   revalidatePath("/home");
   revalidatePath("/live");
@@ -294,6 +300,11 @@ export async function endTrip(formData: FormData): Promise<ActionResult> {
   if (issue?.code === "long_trip") {
     await raiseLongTripAlert(createServiceClient(), parsed.data.trip_id, parsed.data.reading_confirmed);
   }
+  await logAudit({
+    entity: "trip", entityId: parsed.data.trip_id, action: "end",
+    summary: `Trip ended at ${parsed.data.end_odometer_km} km${startKm != null ? ` (${Math.round((parsed.data.end_odometer_km - startKm) * 10) / 10} km)` : ""}`,
+    details: { start_odometer_km: startKm, end_odometer_km: parsed.data.end_odometer_km, warning: issue?.code ?? null },
+  });
 
   revalidatePath(`/trips/${parsed.data.trip_id}`);
   revalidatePath(`/trip/${parsed.data.trip_id}`);
@@ -346,6 +357,7 @@ export async function completeTrip(tripId: string): Promise<ActionResult> {
     .update({ status: "available" })
     .eq("id", trip.vehicle_id);
 
+  await logAudit({ entity: "trip", entityId: tripId, action: "complete", summary: "Trip completed by office" });
   revalidatePath(`/trips/${tripId}`);
   revalidatePath("/trips");
   revalidatePath("/reconciliation");
@@ -397,9 +409,9 @@ export async function updateTrip(formData: FormData): Promise<ActionResult> {
   const { data: trip } = await supabase
     .schema("app")
     .from("trips")
-    .select("id, status, vehicle_id, end_odometer_km")
+    .select("*")
     .eq("id", d.trip_id)
-    .single<{ id: string; status: string; vehicle_id: string; end_odometer_km: number | null }>();
+    .single<{ id: string; status: string; vehicle_id: string; end_odometer_km: number | null } & Record<string, unknown>>();
   if (!trip) return { error: "Trip not found" };
 
   const end = d.end_odometer_km ?? null;
@@ -471,6 +483,13 @@ export async function updateTrip(formData: FormData): Promise<ActionResult> {
     if (recErr) console.error("Re-reconciliation failed for trip", d.trip_id, recErr.message);
   }
 
+  const { trip_id: _tripId, ...editFields } = d;
+  const changes = diff(trip, { ...editFields, end_odometer_km: end } as Record<string, unknown>);
+  await logAudit({
+    entity: "trip", entityId: d.trip_id, action: "update",
+    summary: `Edited trip · ${Object.entries(changes).map(([k, v]) => `${k} ${v.from ?? "∅"} → ${v.to ?? "∅"}`).join("; ") || "no changes"}`,
+    details: { changes },
+  });
   revalidatePath(`/trips/${d.trip_id}`);
   revalidatePath("/trips");
   revalidatePath("/reconciliation");
@@ -493,6 +512,7 @@ export async function suspendTrip(tripId: string): Promise<ActionResult> {
     .eq("id", tripId)
     .in("status", ["in_progress", "paused"]);
   if (error) return { error: error.message };
+  await logAudit({ entity: "trip", entityId: tripId, action: "suspend", summary: "Trip suspended" });
   revalidatePath(`/trips/${tripId}`);
   revalidatePath("/trips");
   revalidatePath("/live");
@@ -509,6 +529,7 @@ export async function unsuspendTrip(tripId: string): Promise<ActionResult> {
     .eq("id", tripId)
     .eq("status", "suspended");
   if (error) return { error: error.message };
+  await logAudit({ entity: "trip", entityId: tripId, action: "unsuspend", summary: "Trip unsuspended" });
   revalidatePath(`/trips/${tripId}`);
   revalidatePath("/trips");
   revalidatePath("/live");
@@ -553,6 +574,7 @@ export async function cancelTrip(formData: FormData): Promise<ActionResult> {
     .update({ status: "available" })
     .eq("id", trip.vehicle_id);
 
+  await logAudit({ entity: "trip", entityId: parsed.data.trip_id, action: "cancel", summary: `Trip cancelled: ${parsed.data.reason}`, details: { reason: parsed.data.reason } });
   revalidatePath(`/trips/${parsed.data.trip_id}`);
   revalidatePath("/trips");
   return { success: true };

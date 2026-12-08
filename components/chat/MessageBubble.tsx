@@ -20,7 +20,7 @@ export function nameColor(key: string | null): string {
 
 export function fmtTime(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: "Africa/Harare", hour: "2-digit", minute: "2-digit" });
 }
 
 function renderBody(text: string) {

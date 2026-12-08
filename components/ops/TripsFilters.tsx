@@ -115,6 +115,8 @@ export function TripsFilters({ vehicles, months }: Props) {
           <FileSpreadsheet className="h-4 w-4" /> Export to Excel
         </a>
 
+        <RegisterExport />
+
         {hasFilters && (
           <button
             type="button"
@@ -143,5 +145,27 @@ export function TripsFilters({ vehicles, months }: Props) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Month picker + "Register (.xlsx)" — the office workbook layout, one sheet per month. */
+function RegisterExport() {
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <input
+        type="month"
+        value={month}
+        onChange={(e) => setMonth(e.target.value)}
+        aria-label="Register month"
+        className="h-10 rounded-xl border border-ink-200 bg-white px-2 text-sm"
+      />
+      <a
+        href={`/trips/register?month=${month}`}
+        className="h-10 px-3.5 rounded-xl border border-emerald-600 text-emerald-700 bg-white text-sm font-semibold hover:bg-emerald-50 inline-flex items-center gap-1.5"
+      >
+        <FileSpreadsheet className="h-4 w-4" /> Register
+      </a>
+    </span>
   );
 }

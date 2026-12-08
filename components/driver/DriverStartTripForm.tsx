@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Play, Gauge, Camera, X, ShieldCheck, FileText } from "lucide-react";
 import { startTrip, attachTripPhoto } from "@/actions/trips";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
+import { OdometerOcr } from "@/components/ocr/OdometerOcr";
 import { TRIP_PURPOSES, purposeText } from "@/lib/trip-purposes";
 import { checkStartReading, issueMessage } from "@/lib/trips/reading-checks";
 import { formatKm } from "@/lib/validation/odometer";
@@ -52,7 +53,18 @@ export function DriverStartTripForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [accepted, setAccepted] = useState(false);
+  const [accepted, setAcceptedState] = useState(false);
+  // Accept once per phone — don't make drivers tick the box every trip.
+  const termsKey = agreement ? `prumac:terms:${agreement.id}` : "";
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (termsKey && localStorage.getItem(termsKey) === "1") { setAcceptedState(true); setRememberedTerms(true); }
+  }, [termsKey]);
+  const setAccepted = (v: boolean) => {
+    setAcceptedState(v);
+    try { if (termsKey) localStorage.setItem(termsKey, v ? "1" : "0"); } catch { /* private mode */ }
+  };
+  const [rememberedTerms, setRememberedTerms] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const { ask, dialog } = useReadingConfirm();
   const formRef = useRef<HTMLFormElement>(null);
@@ -182,18 +194,19 @@ export function DriverStartTripForm({
     });
   }
 
-  const label = "block text-sm font-bold uppercase tracking-[0.08em] text-ink-600 mb-1.5";
+  const label = "block text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1";
   const field =
-    "h-14 w-full rounded-xl border border-ink-200 bg-white px-4 text-lg text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
+    "h-12 w-full rounded-xl border border-ink-200 bg-white px-3 text-base text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className="space-y-4" key={JSON.stringify(prefs) + lastKm}>
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-3" key={JSON.stringify(prefs) + lastKm}>
       {dialog}
 
       {/* Reading first — it is the one thing that changes every time. */}
-      <div className="rounded-2xl bg-orange-50 border border-orange-200 p-4">
-        <label htmlFor="start-km" className="flex items-center gap-2 text-base font-bold text-orange-800 mb-2">
-          <Gauge className="h-5 w-5" /> Odometer now (km)
+      <div className="rounded-2xl bg-white border border-ink-200 p-3 shadow-sm">
+        <label htmlFor="start-km" className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1">
+          <span className="inline-flex items-center gap-1.5"><Gauge className="h-4 w-4" /> Odometer (km)</span>
+          <span className="normal-case tracking-normal font-medium text-ink-400">last {formatKm(lastKm)}</span>
         </label>
         <input
           id="start-km"
@@ -204,15 +217,12 @@ export function DriverStartTripForm({
           step={0.1}
           defaultValue={lastKm}
           onFocus={(e) => e.currentTarget.select()}
-          className="h-16 w-full rounded-xl border border-orange-200 bg-white text-center text-3xl font-plate font-bold tabular text-ink-900"
+          className="h-14 w-full rounded-xl bg-ink-50 text-center text-3xl font-plate font-bold tabular text-ink-900"
           required
         />
-        <p className="text-sm text-orange-800/80 mt-2 text-center font-medium">
-          Last reading {formatKm(lastKm)} km — change it if the dash shows more.
-        </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <div>
           <label className={label} htmlFor="origin">From</label>
           <input id="origin" name="origin_label" defaultValue={prefs.origin_label ?? ""} placeholder="Harare" className={field} />
@@ -223,7 +233,7 @@ export function DriverStartTripForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <div>
           <label className={label} htmlFor="purpose">Purpose</label>
           <select id="purpose" name="purpose" defaultValue={prefs.purpose ?? "delivery"} className={field + " px-3"}>
@@ -248,30 +258,38 @@ export function DriverStartTripForm({
         type="text"
         maxLength={200}
         defaultValue={prefs.purpose_detail ?? ""}
-        placeholder="Details (optional) e.g. cement to Gwanda site"
+        placeholder="Details (optional)"
         className={field}
       />
 
       {/* Photo: encouraged, never required, never waited on. */}
       <details className="rounded-2xl bg-white border border-ink-200 group" open={!!photoFile}>
-        <summary className="min-h-14 px-4 flex items-center gap-2 cursor-pointer list-none text-base font-bold text-ink-700">
-          <Camera className="h-5 w-5 text-ink-500" />
-          {photoFile ? "Odometer photo added" : "Add photo (recommended)"}
+        <summary className="min-h-12 px-3 flex items-center gap-2 cursor-pointer list-none text-sm font-semibold text-ink-700">
+          <Camera className="h-4 w-4 text-ink-500" />
+          {photoFile ? "Odometer photo added ✓" : "Add odometer photo (optional)"}
         </summary>
         <div className="px-4 pb-4">
           <SinglePhotoInput onFileChange={setPhotoFile} label="odometer" persistKey="odometer-photo" cameraOnly />
+          <OdometerOcr
+            file={photoFile}
+            lastKm={lastKm}
+            onUse={(n) => {
+              const el = formRef.current?.querySelector<HTMLInputElement>("input[name=start_odometer_km]");
+              if (el) { el.value = String(n); el.focus(); }
+            }}
+          />
         </div>
       </details>
 
-      {agreement && (
-        <label className="flex items-start gap-3 rounded-2xl bg-ink-50 border border-ink-200 p-4 cursor-pointer">
+      {agreement && !rememberedTerms && (
+        <label className="flex items-center gap-3 rounded-xl px-1 py-1 cursor-pointer">
           <input
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}
-            className="mt-0.5 h-6 w-6 shrink-0 rounded border-ink-300 text-orange-600"
+            className="h-5 w-5 shrink-0 rounded border-ink-300 accent-orange-500"
           />
-          <span className="text-base text-ink-700 leading-snug">
+          <span className="text-sm text-ink-600 leading-snug">
             I accept the{" "}
             <button
               type="button"
@@ -287,7 +305,7 @@ export function DriverStartTripForm({
       <button
         type="submit"
         disabled={isPending || (!!agreement && !accepted)}
-        className="w-full min-h-16 rounded-2xl bg-orange-500 active:bg-orange-600 text-white font-bold text-xl inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 w-full min-h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
       >
         <Play className="h-6 w-6" />
         {isPending ? "Starting…" : "Start trip"}

@@ -37,7 +37,7 @@ const modeTones: Record<string, string> = {
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "open";
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 
 export default async function RatesPage() {

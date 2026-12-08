@@ -150,3 +150,62 @@
     linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+
+/* ── Dark theme ─────────────────────────────────────────────────────────────
+   Toggled by next-themes (class="dark" on <html>; follows the phone's setting
+   until the user picks). The app was built light-first with literal utility
+   classes, so rather than touch hundreds of files we remap the handful of
+   surface / text / border utilities that make up almost every screen. Brand
+   buttons (orange, ink-900 with white text) are deliberately left alone. */
+.dark {
+  color-scheme: dark;
+  --background: #0b1220;
+  --foreground: #e2e8f0;
+  --card: #111a2e;
+  --card-foreground: #e2e8f0;
+  --popover: #111a2e;
+  --popover-foreground: #e2e8f0;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #e2e8f0;
+  --border: #243049;
+  --input: #2b3954;
+}
+.dark body { background-color: #0b1220; color: #e2e8f0; }
+.dark .bg-white, .dark .bg-white\/80, .dark .bg-white\/90, .dark .bg-white\/95 { background-color: #111a2e; }
+.dark .bg-\[\#f5f7fb\], .dark .bg-ink-50, .dark .bg-slate-50, .dark .bg-gray-50 { background-color: #0f172a; }
+.dark .bg-ink-50\/30, .dark .bg-ink-50\/40, .dark .bg-ink-50\/50 { background-color: rgba(15, 23, 42, 0.6); }
+.dark .bg-ink-100, .dark .bg-slate-100, .dark .bg-gray-100 { background-color: #1e293b; }
+.dark .bg-ink-200 { background-color: #334155; }
+.dark .text-ink-950, .dark .text-ink-900, .dark .text-ink-800, .dark .text-slate-900, .dark .text-gray-900 { color: #f1f5f9; }
+.dark .text-ink-700, .dark .text-ink-600, .dark .text-slate-700, .dark .text-gray-700 { color: #cbd5e1; }
+.dark .text-ink-500, .dark .text-ink-400, .dark .text-slate-500, .dark .text-gray-500 { color: #94a3b8; }
+.dark .border-ink-100, .dark .border-ink-200, .dark .border-ink-200\/70, .dark .border-ink-300,
+.dark .border-slate-200, .dark .border-gray-200, .dark .divide-ink-100 > * + * { border-color: #243049; }
+.dark .ring-ink-200 { --tw-ring-color: #243049; }
+.dark .glass { background: rgba(17, 26, 46, 0.75); border-color: rgba(36, 48, 73, 0.7); }
+.dark .bg-grid {
+  background-image:
+    linear-gradient(rgba(226, 232, 240, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(226, 232, 240, 0.04) 1px, transparent 1px);
+}
+/* Pale status tints → translucent so they read on a dark surface. */
+.dark .bg-emerald-50, .dark .bg-green-50 { background-color: rgba(16, 185, 129, 0.12); }
+.dark .bg-rose-50, .dark .bg-red-50 { background-color: rgba(244, 63, 94, 0.12); }
+.dark .bg-amber-50, .dark .bg-yellow-50 { background-color: rgba(245, 158, 11, 0.12); }
+.dark .bg-sky-50, .dark .bg-blue-50 { background-color: rgba(14, 165, 233, 0.12); }
+.dark .bg-orange-50 { background-color: rgba(249, 115, 22, 0.12); }
+.dark .bg-violet-50, .dark .bg-purple-50 { background-color: rgba(139, 92, 246, 0.14); }
+.dark .text-emerald-700, .dark .text-emerald-800, .dark .text-emerald-900, .dark .text-green-700 { color: #6ee7b7; }
+.dark .text-rose-700, .dark .text-rose-800, .dark .text-rose-900, .dark .text-red-700 { color: #fda4af; }
+.dark .text-amber-700, .dark .text-amber-800, .dark .text-amber-900 { color: #fcd34d; }
+.dark .text-sky-700, .dark .text-sky-800, .dark .text-blue-700 { color: #7dd3fc; }
+.dark .text-orange-700, .dark .text-orange-800 { color: #fdba74; }
+.dark .text-violet-700, .dark .text-violet-800 { color: #c4b5fd; }
+.dark .border-emerald-200, .dark .border-rose-200, .dark .border-amber-200, .dark .border-sky-200,
+.dark .border-orange-200, .dark .border-violet-200 { border-color: rgba(148, 163, 184, 0.25); }
+.dark input, .dark select, .dark textarea { color-scheme: dark; }
+.dark * { scrollbar-color: #334155 transparent; }

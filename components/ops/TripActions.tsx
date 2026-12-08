@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { pauseTrip, resumeTrip, endTrip, completeTrip, cancelTrip, suspendTrip, unsuspendTrip, attachTripPhoto } from "@/actions/trips";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
+import { OdometerOcr } from "@/components/ocr/OdometerOcr";
 import { ShareToWhatsApp, type ShareTrip } from "@/components/driver/ShareToWhatsApp";
 import { SavedOnPhoneBanner, usePendingCount } from "@/components/driver/OfflineTripCard";
 import { useReadingConfirm } from "@/components/driver/ReadingConfirm";
@@ -298,6 +299,14 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
             </summary>
             <div className="px-3 pb-3">
               <SinglePhotoInput onFileChange={setEndPhoto} label="odometer" persistKey="end-odometer-photo" cameraOnly />
+              <OdometerOcr
+                file={endPhoto}
+                lastKm={startOdometer == null ? null : Number(startOdometer)}
+                onUse={(n) => {
+                  const el = document.getElementById("end-km") as HTMLInputElement | null;
+                  if (el) { el.value = String(n); el.focus(); }
+                }}
+              />
             </div>
           </details>
           <details className="rounded-xl border border-ink-200">

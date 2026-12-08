@@ -57,7 +57,7 @@ export async function rankLogins(shape: Shape): Promise<string> {
   // start from that date rather than from the beginning. Saying so is the
   // difference between a fact and a misleading one.
   const since = sessions[0]?.login_at
-    ? new Date(sessions[0].login_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    ? new Date(sessions[0].login_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "2-digit", month: "short", year: "numeric" })
     : null;
 
   if (shape === "rank_bottom") {

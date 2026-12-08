@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireRole } from "@/lib/auth/session";
+import { logAudit, diff } from "@/lib/audit/log";
 import {
   driverCreateSchema,
   driverUpdateSchema,
@@ -122,6 +123,11 @@ export async function createDriver(formData: FormData): Promise<ActionResult<{ i
     return { error: `Driver creation failed: ${driverError.message}` };
   }
 
+  await logAudit({
+    entity: "driver", entityId: driver.id, action: "create",
+    summary: `Added driver ${data.full_name}${data.employee_number ? ` (${data.employee_number})` : ""}`,
+    details: { employee_number: data.employee_number ?? null, licence_number: data.licence_number },
+  });
   revalidatePath("/drivers");
   redirect(`/drivers/${driver.id}`);
 }
@@ -154,6 +160,7 @@ export async function updateDriver(formData: FormData): Promise<ActionResult> {
 
   const { id, full_name, ...driverFields } = parsed.data;
   const supabase = await createClient();
+  const { data: beforeRow } = await supabase.schema("app").from("drivers").select("*").eq("id", id).maybeSingle();
 
   // Update driver row (RLS allows fleet_manager/admin via drivers_write_managers)
   const { error: driverError } = await supabase
@@ -180,6 +187,13 @@ export async function updateDriver(formData: FormData): Promise<ActionResult> {
     }
   }
 
+  const changes = diff(beforeRow as Record<string, unknown> | null, driverFields as Record<string, unknown>);
+  if (full_name !== undefined) changes.full_name = { from: null, to: full_name };
+  await logAudit({
+    entity: "driver", entityId: id, action: "update",
+    summary: `Edited driver ${(beforeRow as { employee_number?: string } | null)?.employee_number ?? ""} · ${Object.keys(changes).join(", ") || "no changes"}`,
+    details: { changes },
+  });
   revalidatePath(`/drivers/${id}`);
   revalidatePath("/drivers");
   return { success: true };
@@ -229,6 +243,7 @@ export async function deleteDriver(driverId: string): Promise<ActionResult> {
     }
   }
 
+  await logAudit({ entity: "driver", entityId: driverId, action: "delete", summary: "Driver deleted" });
   revalidatePath("/drivers");
   return { success: true };
 }
@@ -276,6 +291,7 @@ export async function deactivateDriver(driverId: string, reason: string): Promis
     }).eq("id", drv.profile_id);
   }
 
+  await logAudit({ entity: "driver", entityId: driverId, action: "deactivate", summary: `Driver deactivated: ${reason}`, details: { reason } });
   revalidatePath(`/drivers/${driverId}`);
   revalidatePath("/drivers");
   revalidatePath("/admin/users");
@@ -331,6 +347,7 @@ export async function assignVehicle(formData: FormData): Promise<ActionResult> {
     return { error: error.message };
   }
 
+  await logAudit({ entity: "driver", entityId: parsed.data.driver_id, action: "assign_vehicle", summary: "Vehicle assigned to driver", details: { vehicle_id: parsed.data.vehicle_id } });
   revalidatePath(`/drivers/${parsed.data.driver_id}`);
   revalidatePath(`/vehicles/${parsed.data.vehicle_id}`);
   revalidatePath("/drivers");
@@ -358,6 +375,7 @@ export async function endAssignment(assignmentId: string): Promise<ActionResult>
     .eq("id", assignmentId);
 
   if (error) return { error: error.message };
+  await logAudit({ entity: "driver", entityId: assignment.driver_id, action: "end_assignment", summary: "Vehicle assignment ended", details: { vehicle_id: assignment.vehicle_id } });
 
   revalidatePath(`/drivers/${assignment.driver_id}`);
   revalidatePath(`/vehicles/${assignment.vehicle_id}`);

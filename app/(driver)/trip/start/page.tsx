@@ -103,37 +103,32 @@ export default async function DriverStartTripPage() {
   );
 
   return (
-    <div className="p-4 pt-6 space-y-5">
-      <Link
-        href="/home"
-        className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Home
-      </Link>
-
-      <header>
-        <h1 className="text-2xl font-bold text-ink-900">Start trip</h1>
+    <div className="px-4 pt-3 pb-4 space-y-3">
+      <header className="flex items-center gap-2">
+        <Link
+          href="/home"
+          aria-label="Back to home"
+          className="h-10 w-10 -ml-2 rounded-full inline-flex items-center justify-center text-ink-600 active:bg-ink-100 transition-colors"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-xl font-bold text-ink-900">Start trip</h1>
       </header>
 
       {vehicles.length > 0 && checklistDone && (
-        <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
-          <ClipboardCheck className="h-5 w-5 text-emerald-600 shrink-0" />
-          <p className="text-sm font-semibold text-emerald-900">Today&apos;s checklist is done ✓</p>
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <ClipboardCheck className="h-3.5 w-3.5" /> Checklist done today
         </div>
       )}
 
       {vehicles.length > 0 && !checklistDone && (
         <Link
           href="/checklist"
-          className="flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 active:scale-[0.99] transition-transform"
+          className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 active:scale-[0.99] transition-transform"
         >
-          <ClipboardCheck className="h-5 w-5 text-emerald-600 shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-emerald-900">Daily vehicle checklist required</p>
-            <p className="text-[11px] text-emerald-700">Complete today's checklist first, then start your trip.</p>
-          </div>
-          <ChevronRight className="h-4 w-4 text-emerald-600" />
+          <ClipboardCheck className="h-4 w-4 text-amber-600 shrink-0" />
+          <p className="flex-1 min-w-0 text-sm font-semibold text-amber-900">Do today&apos;s checklist first</p>
+          <ChevronRight className="h-4 w-4 text-amber-600" />
         </Link>
       )}
 

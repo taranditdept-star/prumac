@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { ComplianceCard } from "@/components/driver/ComplianceCard";
 import Link from "next/link";
 import {
   Gauge, Truck, Play, ChevronRight, ShieldCheck, ClipboardList, ClipboardCheck, AlertOctagon,
@@ -189,69 +191,22 @@ export default async function DriverHomePage() {
         <ReadyToRollHero assignment={assignment} assignedCount={assignedCount} t={t} />
       )}
 
-      {/* Stats strip */}
-      <section className="grid grid-cols-2 gap-3">
-        <MiniStat
-          icon={Activity}
-          label={t("lifetimeTrips")}
-          value={stats.trips.toLocaleString()}
-          tone="sky"
-        />
-        <MiniStat
-          icon={Gauge}
-          label={t("totalKm")}
-          value={stats.totalKm.toLocaleString()}
-          tone="violet"
-        />
-      </section>
+      {driver && (
+        <Suspense fallback={null}>
+          <ComplianceCard driverId={driver.id} />
+        </Suspense>
+      )}
 
-      {/* Quick actions — the things a driver does on a trip */}
-      <section>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">
-          {t("quickActions")}
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <ActionCard href="/checklist" icon={ClipboardCheck} tone="emerald" title={t("vehicleChecklist")} subtitle={t("vehicleChecklistSub")} />
-          <ActionCard href="/handover" icon={ArrowLeftRight} tone="orange" title={t("handover")} subtitle={t("handoverSub")} />
-          <ActionCard href="/fault/new" icon={ClipboardList} tone="amber" title={t("reportFault")} subtitle={t("reportFaultSub")} />
-          <ActionCard href="/accident/new" icon={AlertOctagon} tone="rose" title={t("reportAccident")} subtitle={t("reportAccidentSub")} />
-          {/* Machine daily log book (grab loaders, tippers, TLB, excavator) */}
-          <Link
-            href="/machine"
-            className="col-span-2 rounded-3xl bg-amber-500 text-white p-4 active:scale-[0.98] transition-all flex items-center gap-4 shadow-[0_8px_20px_-8px_rgba(245,158,11,0.7)]"
-          >
-            <span className="text-3xl leading-none">🚜</span>
-            <span className="flex-1 min-w-0">
-              <span className="block text-base font-bold">Machine daily log</span>
-              <span className="block text-xs text-white/85">Grabber, tipper, TLB, excavator</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0" />
-          </Link>
-          {/* Repair spans the full width */}
-          <Link
-            href="/repair/new"
-            className="col-span-2 group relative rounded-3xl bg-white border border-ink-200/70 p-4 hover:border-violet-300 active:scale-[0.98] transition-all overflow-hidden flex items-center gap-4"
-          >
-            <div className="absolute -top-6 -right-6 h-20 w-20 rounded-full bg-violet-500/10 blur-xl" />
-            <div className="relative h-12 w-12 rounded-2xl bg-violet-50 ring-1 ring-violet-100 flex items-center justify-center shrink-0">
-              <Wrench className="h-6 w-6 text-violet-600" />
-            </div>
-            <div className="relative flex-1 min-w-0">
-              <p className="text-sm font-bold text-ink-900">{t("logRepair")}</p>
-              <p className="text-[11px] text-ink-500 mt-0.5">{t("logRepairSub")}</p>
-            </div>
-            <ChevronRight className="relative h-4 w-4 text-ink-300 shrink-0" />
-          </Link>
-        </div>
-      </section>
-
-      {/* You — personal */}
-      <section>
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-3 px-1">{t("you")}</p>
-        <div className="grid grid-cols-2 gap-3">
-          <ActionCard href="/scorecard" icon={Award} tone="emerald" title={t("myScorecard")} subtitle={t("myScorecardSub")} />
-          <ActionCard href="/leave" icon={CalendarDays} tone="sky" title={t("myLeave")} subtitle={t("myLeaveSub")} />
-        </div>
+      {/* One-tap actions: icon tiles, four per row, everything above the fold. */}
+      <section className="grid grid-cols-4 gap-x-2 gap-y-3">
+        <Tile href="/checklist" icon={ClipboardCheck} tone="emerald" label={t("checklist")} />
+        <Tile href="/fault/new" icon={ClipboardList} tone="amber" label="Fault" />
+        <Tile href="/accident/new" icon={AlertOctagon} tone="rose" label={t("accident")} />
+        <Tile href="/handover" icon={ArrowLeftRight} tone="orange" label={t("handover")} />
+        <Tile href="/machine" icon={Truck} tone="yellow" label="Machine" />
+        <Tile href="/repair/new" icon={Wrench} tone="violet" label="Repair" />
+        <Tile href="/scorecard" icon={Award} tone="sky" label="Score" />
+        <Tile href="/leave" icon={CalendarDays} tone="slate" label="Leave" />
       </section>
 
       {/* Recent trips */}
@@ -419,58 +374,35 @@ function ReadyToRollHero({
   }
 
   return (
-    <div className="relative rounded-[28px] bg-gradient-to-br from-orange-500 via-orange-600 to-rose-600 p-6 overflow-hidden">
-      {/* Decorative blobs */}
-      <div className="absolute -top-16 -right-16 h-56 w-56 rounded-full bg-white/20 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-amber-300/30 blur-3xl pointer-events-none" />
-      <div className="absolute inset-0 bg-grid opacity-20 pointer-events-none" />
-
-      <div className="relative">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 backdrop-blur px-3 py-1 border border-white/20 mb-4">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-          <span className="text-[10px] uppercase tracking-[0.14em] text-white font-bold">
-            {t("readyToRoll")}
-          </span>
-        </div>
-
-        <p className="text-[10px] uppercase tracking-[0.14em] text-white/80 font-bold">
-          {t("yourVehicle")}
-        </p>
-        <p className="text-2xl font-bold text-white mt-1 leading-tight">
-          {v.make} {v.model}
-        </p>
-
-        {/* Vehicle card */}
-        <div className="mt-5 flex items-center gap-3">
-          <div className="h-16 w-16 rounded-2xl bg-white/15 backdrop-blur border border-white/20 flex items-center justify-center shrink-0">
-            <Truck className="h-9 w-9 text-white" strokeWidth={2} />
-          </div>
-          <div className="flex-1 min-w-0">
+    <div className="relative rounded-[28px] bg-ink-950 p-5 overflow-hidden text-white shadow-[0_16px_40px_-16px_rgba(15,23,42,0.6)]">
+      <div className="absolute -top-20 -right-16 h-52 w-52 rounded-full bg-orange-500/25 blur-3xl pointer-events-none" />
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] text-white/50">{t("yourVehicle")}</p>
+          <p className="text-xl font-bold leading-tight truncate">{v.make} {v.model}</p>
+          <div className="mt-2 flex items-center gap-2">
             <PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" />
-            <div className="flex items-center gap-1.5 mt-2">
-              <Gauge className="h-3.5 w-3.5 text-white/80" />
-              <p className="text-xs text-white/90 font-plate font-semibold">
-                {v.current_odometer_km.toLocaleString()} km
-              </p>
-            </div>
+            <span className="inline-flex items-center gap-1 text-xs text-white/70 font-plate">
+              <Gauge className="h-3.5 w-3.5" />{v.current_odometer_km.toLocaleString()} km
+            </span>
           </div>
         </div>
-
-        {assignedCount > 1 && (
-          <p className="mt-3 text-xs text-white/85">
-            You have {assignedCount} vehicles assigned · pick one when you start a trip
-          </p>
-        )}
-
-        {/* Start trip CTA */}
-        <Link
-          href="/trip/start"
-          className="mt-6 flex items-center justify-center gap-2 h-14 rounded-2xl bg-white text-orange-600 font-bold text-base w-full shadow-xl shadow-black/10 active:scale-[0.98] transition-transform"
-        >
-          <Play className="h-5 w-5" fill="currentColor" />
-          {t("startTrip")}
-        </Link>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300 shrink-0">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{t("readyToRoll")}
+        </span>
       </div>
+      {assignedCount > 1 && (
+        <p className="relative mt-2 text-[11px] text-white/50">{assignedCount} vehicles assigned · pick one when you start</p>
+      )}
+      <Link
+        href="/trip/start"
+        className="relative mt-4 flex items-center justify-between h-14 rounded-2xl bg-orange-500 pl-5 pr-2 font-bold text-base active:scale-[0.98] transition-transform shadow-lg shadow-orange-500/30"
+      >
+        {t("startTrip")}
+        <span className="h-10 w-10 rounded-xl bg-white/20 flex items-center justify-center">
+          <Play className="h-5 w-5" fill="currentColor" />
+        </span>
+      </Link>
     </div>
   );
 }
@@ -536,5 +468,34 @@ function MiniStat({
       <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">{label}</p>
       <p className="text-xl font-bold text-ink-900 tabular mt-1 font-plate">{value}</p>
     </div>
+  );
+}
+
+const TILE_TONES: Record<string, string> = {
+  emerald: "bg-emerald-50 text-emerald-600 ring-emerald-100",
+  amber: "bg-amber-50 text-amber-600 ring-amber-100",
+  rose: "bg-rose-50 text-rose-600 ring-rose-100",
+  orange: "bg-orange-50 text-orange-600 ring-orange-100",
+  yellow: "bg-yellow-50 text-yellow-700 ring-yellow-100",
+  violet: "bg-violet-50 text-violet-600 ring-violet-100",
+  sky: "bg-sky-50 text-sky-600 ring-sky-100",
+  slate: "bg-ink-100 text-ink-600 ring-ink-200",
+};
+
+function Tile({
+  href, icon: Icon, tone, label,
+}: {
+  href: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  tone: keyof typeof TILE_TONES;
+  label: string;
+}) {
+  return (
+    <Link prefetch={false} href={href} className="group flex flex-col items-center gap-1.5 active:scale-90 transition-transform duration-150">
+      <span className={`flex h-14 w-14 items-center justify-center rounded-2xl ring-1 ${TILE_TONES[tone]} shadow-sm group-hover:shadow-md transition-shadow`}>
+        <Icon className="h-6 w-6" strokeWidth={2} />
+      </span>
+      <span className="text-[11px] font-semibold text-ink-700 text-center leading-tight">{label}</span>
+    </Link>
   );
 }

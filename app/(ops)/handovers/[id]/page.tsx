@@ -115,7 +115,7 @@ function InspectionCard({
       )}
       {signedAt && (
         <p className="text-[11px] text-ink-400 mt-2">
-          Signed {new Date(signedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+          Signed {new Date(signedAt).toLocaleString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
         </p>
       )}
     </div>

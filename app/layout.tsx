@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { StuckRecovery } from "@/components/pwa/StuckRecovery";
+import { ThemeProvider } from "@/components/pwa/ThemeProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -80,14 +81,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG }} />
       </head>
       <body className="min-h-full flex flex-col">
-        {children}
-        <Toaster richColors position="top-center" />
+        <ThemeProvider>
+          {children}
+          <Toaster richColors position="top-center" />
+        </ThemeProvider>
         <ServiceWorkerRegister />
         <StuckRecovery />
         <InstallPrompt />

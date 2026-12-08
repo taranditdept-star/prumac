@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isAuthorizedCron } from "@/lib/cron/auth";
 import { getLoginActivity } from "@/lib/ops/login-activity";
-import { sendPushToProfiles } from "@/lib/notifications/push";
+import { sendPushToProfiles, sendPushToManagers } from "@/lib/notifications/push";
+import { getMismatchReport, getDueReminders, mismatchSummaryLines } from "@/lib/ops/insights";
 
 // Proactive Chitsano: posts a morning briefing to the team group (who hasn't
 // logged in, attendance, trips out, open faults) and pushes it to members.
@@ -25,6 +26,12 @@ export async function GET(request: Request) {
   if (!team) return NextResponse.json({ ok: false, reason: "no team group" });
 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Harare" });
+
+  const [mismatch, reminders] = await Promise.all([
+    getMismatchReport().catch(() => null),
+    getDueReminders().catch(() => []),
+  ]);
+  const overdueItems = reminders.filter((r) => r.overdue).length;
 
   const [login, openAcc, openFlt, activeTrips, marks, people] = await Promise.all([
     getLoginActivity(),
@@ -58,6 +65,10 @@ export async function GET(request: Request) {
     `• 🚗 ${onTrips} ${onTrips === 1 ? "vehicle is" : "vehicles are"} out on a trip`,
     `• 🛠️ ${openFaults} open ${openFaults === 1 ? "fault" : "faults"}${openFaults ? " — check the Faults board" : " 👍"}`,
     `• ⚠️ ${openAccidents} open ${openAccidents === 1 ? "accident" : "accidents"}${openAccidents ? " — please follow up" : ""}`,
+    ...(mismatch && (mismatch.notLogged.length || mismatch.readings.length)
+      ? [`• 📵 Yesterday: ${mismatch.notLogged.length} drive${mismatch.notLogged.length === 1 ? "" : "s"} not logged in the app, ${mismatch.readings.length} reading issue${mismatch.readings.length === 1 ? "" : "s"} — log every trip please!`]
+      : mismatch ? ["• 📵 Yesterday every drive was logged in the app 👏"] : []),
+    ...(reminders.length ? [`• 🔧 ${reminders.length} service/licence item${reminders.length === 1 ? "" : "s"} due (${overdueItems} overdue)`] : []),
     "",
     "Drive safe. Tag @Chitsano anytime to ask me something. 🫡",
   ].join("\n");
@@ -78,5 +89,17 @@ export async function GET(request: Request) {
     kind: "chat",
   });
 
-  return NextResponse.json({ ok: true, posted: true, notLoggedIn, openFaults, openAccidents, onTrips, notCheckedIn });
+  // Managers get the detailed daily summary (names, plates) privately by push.
+  if (mismatch) {
+    const lines = mismatchSummaryLines(mismatch, 3);
+    if (reminders.length) lines.push(`🔧 ${reminders.length} service/licence due, ${overdueItems} overdue: ${reminders.slice(0, 3).map((r) => `${r.plate} ${r.label}`).join(", ")}`);
+    await sendPushToManagers({
+      title: `Daily summary · ${mismatch.date}`,
+      body: lines.join(" · ").slice(0, 400),
+      url: `/reports/mismatch?date=${mismatch.date}`,
+      tag: "daily-summary",
+    });
+  }
+
+  return NextResponse.json({ ok: true, posted: true, notLogged: mismatch?.notLogged.length ?? null, remindersDue: reminders.length, notLoggedIn, openFaults, openAccidents, onTrips, notCheckedIn });
 }

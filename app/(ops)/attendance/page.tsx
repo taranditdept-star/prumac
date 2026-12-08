@@ -31,7 +31,7 @@ function fmtDuration(startIso: string, endIso: string): string {
 function fmtDateLabel(ymd: string): string {
   // Build at local Harare noon so the weekday/day are correct regardless of TZ.
   const d = new Date(`${ymd}T12:00:00+02:00`);
-  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return d.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 function roleLabel(role: AppRole): string {

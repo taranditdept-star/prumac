@@ -1,10 +1,10 @@
 "use client";
 
+import { SeverityPicker } from "@/components/primitives/SeverityPicker";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Send } from "lucide-react";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { reportFault } from "@/actions/faults";
 import { PhotoInput } from "@/components/primitives/PhotoInput";
@@ -44,6 +44,7 @@ export function FaultReportForm({ vehicle, activeTripId }: FaultReportFormProps)
   const [isPending, startTransition] = useTransition();
   const [severity, setSeverity] = useState<"low" | "medium" | "high" | "critical">("medium");
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const [category, setCategory] = useState<string>("engine");
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -52,6 +53,9 @@ export function FaultReportForm({ vehicle, activeTripId }: FaultReportFormProps)
     fd.set("vehicle_id", vehicle.id);
     if (activeTripId) fd.set("trip_id", activeTripId);
     fd.set("severity", severity);
+    // One box instead of title + description: the title is its first line.
+    const desc = String(fd.get("description") ?? "").trim();
+    fd.set("title", desc.split(String.fromCharCode(10))[0].trim().slice(0, 80) || "Fault");
     photoFiles.forEach((f) => fd.append("photos", f));
 
     // Capture location if available
@@ -89,111 +93,74 @@ export function FaultReportForm({ vehicle, activeTripId }: FaultReportFormProps)
 
   const inputCls =
     "h-12 w-full rounded-xl border border-ink-200 bg-white px-4 text-base placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/40";
-  const selectCls = inputCls + " appearance-none cursor-pointer";
+  const lbl = "text-[11px] font-semibold uppercase tracking-wider text-ink-500 mb-1.5";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Severity picker */}
-      <div className="space-y-2">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Severity <span className="text-orange-500">*</span>
-        </Label>
-        <div className="grid grid-cols-2 gap-2">
-          {SEVERITIES.map((s) => {
-            const c = colorMap[s.color];
-            const active = severity === s.value;
-            return (
-              <button
-                key={s.value}
-                type="button"
-                onClick={() => setSeverity(s.value)}
-                className={`text-left rounded-xl border-2 p-3 transition-all ${
-                  active
-                    ? `${c.bg} ${c.border} ring-2 ${c.ring}`
-                    : "bg-white border-ink-200 hover:border-ink-300"
-                }`}
-              >
-                <p className={`text-sm font-bold ${active ? c.text : "text-ink-900"}`}>{s.label}</p>
-                <p className="text-[10px] text-ink-500 mt-0.5 leading-tight">{s.desc}</p>
-              </button>
-            );
-          })}
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <p className={lbl}>How bad is it?</p>
+        <SeverityPicker options={SEVERITIES} value={severity} onChange={setSeverity} />
+      </div>
+
+      <div>
+        <p className={lbl}>What part?</p>
+        <input type="hidden" name="category" value={category} />
+        <div className="flex flex-wrap gap-1.5">
+          {FAULT_CATEGORIES.map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setCategory(v)}
+              className={`h-9 px-3 rounded-full text-sm font-semibold border transition-all active:scale-95 ${
+                category === v ? "bg-ink-900 text-white border-ink-900" : "bg-white text-ink-700 border-ink-200"
+              }`}
+            >
+              {l}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Category */}
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Category <span className="text-orange-500">*</span>
-        </Label>
-        <select name="category" defaultValue="engine" className={selectCls} required>
-          {FAULT_CATEGORIES.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Title */}
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Short title <span className="text-orange-500">*</span>
-        </Label>
-        <Input name="title" placeholder="e.g. Brakes squealing on left front" className={inputCls} required />
-      </div>
-
-      {/* Description */}
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Description <span className="text-orange-500">*</span>
-        </Label>
+      <div>
+        <p className={lbl}>What&apos;s wrong?</p>
         <textarea
           name="description"
-          rows={4}
-          placeholder="When did it start? What does it feel/sound like? Any warning lights?"
-          className={inputCls + " py-3 resize-none h-auto min-h-[112px]"}
+          rows={3}
+          minLength={5}
+          placeholder="e.g. Brakes squeal on the left front, warning light on"
+          className={inputCls + " py-2.5 resize-none h-auto"}
           required
         />
       </div>
 
-      {/* Odometer */}
-      <div className="space-y-1.5">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Odometer (km)
-        </Label>
+      <div className="grid grid-cols-[1fr_auto] gap-2 items-start">
+        <PhotoInput name="photos" max={6} label="fault" onFilesChange={setPhotoFiles} persistKey="fault-photos" />
         <Input
           name="odometer_km"
           type="number"
-              inputMode="decimal"
-              step={0.1}
+          inputMode="decimal"
+          step={0.1}
           min={0}
+          aria-label="Odometer (km)"
           defaultValue={vehicle.current_odometer_km}
-          className={inputCls + " font-plate"}
+          className={inputCls + " font-plate w-32 text-center"}
         />
-      </div>
-
-      {/* Photos */}
-      <div className="space-y-2">
-        <Label className="text-xs font-bold uppercase tracking-[0.1em] text-ink-500">
-          Photos
-        </Label>
-        <PhotoInput name="photos" max={6} label="fault" onFilesChange={setPhotoFiles} persistKey="fault-photos" />
       </div>
 
       <button
         type="submit"
         disabled={isPending}
-        className="w-full h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-base inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 transition-all disabled:opacity-50"
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 w-full h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 transition-all disabled:opacity-50"
       >
         <Send className="h-5 w-5" />
-        {isPending ? "Reporting…" : "Submit fault report"}
+        {isPending ? "Sending…" : "Report fault"}
       </button>
-
-      <p className="text-[11px] text-ink-500 flex items-start gap-1.5">
-        <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-        High or critical faults raise an immediate alert for the fleet manager.
-      </p>
+      {(severity === "high" || severity === "critical") && (
+        <p className="text-xs text-ink-500 flex items-center gap-1.5 -mt-2">
+          <AlertTriangle className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+          The fleet manager is alerted immediately.
+        </p>
+      )}
     </form>
   );
 }

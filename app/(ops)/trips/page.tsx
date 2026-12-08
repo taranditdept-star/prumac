@@ -50,7 +50,7 @@ function fmtStarted(iso: string | null): string {
     if (diff < 3600) return `${Math.round(diff / 60)}m ago`;
     return `${Math.round(diff / 3600)}h ago`;
   }
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short", year: "numeric" });
 }
 
 function rangeFor(period: string): { start: string; end: string } | null {

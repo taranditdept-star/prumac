@@ -301,7 +301,7 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
           label="Licence expires"
           value={
             driver.licence_expires_at
-              ? new Date(driver.licence_expires_at).toLocaleDateString("en-GB", {
+              ? new Date(driver.licence_expires_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
                   day: "numeric", month: "short", year: "numeric",
                 })
               : "—"
@@ -316,7 +316,7 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
           label="Defensive cert."
           value={
             driver.defensive_driving_cert_at
-              ? new Date(driver.defensive_driving_cert_at).toLocaleDateString("en-GB", {
+              ? new Date(driver.defensive_driving_cert_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
                   day: "numeric", month: "short", year: "numeric",
                 })
               : "Not on file"
@@ -328,7 +328,7 @@ export default async function DriverDetailPage({ params }: { params: Promise<{ i
           label="Medical cert."
           value={
             driver.medical_cert_expires_at
-              ? new Date(driver.medical_cert_expires_at).toLocaleDateString("en-GB", {
+              ? new Date(driver.medical_cert_expires_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
                   day: "numeric", month: "short", year: "numeric",
                 })
               : "Not on file"

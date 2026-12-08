@@ -24,7 +24,7 @@ export function ExpiryBadge({ expiresAt, showDate = false }: ExpiryBadgeProps) {
       {label}
       {showDate && (
         <span className="opacity-60 ml-1">
-          ({new Date(expiresAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })})
+          ({new Date(expiresAt).toLocaleDateString("en-ZA", { timeZone: "Africa/Harare", day: "numeric", month: "short" })})
         </span>
       )}
     </span>

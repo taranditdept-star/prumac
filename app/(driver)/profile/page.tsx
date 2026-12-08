@@ -4,6 +4,8 @@ import { requireDriverAccess } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { getDriverT } from "@/lib/i18n/driver-server";
 import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { MyProfileForm, type MyProfile } from "@/components/driver/MyProfileForm";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +70,13 @@ export default async function DriverProfilePage() {
         <span className="text-sm font-bold text-ink-800">{t("language")}</span>
         <LangToggle />
       </div>
+
+      <div className="flex items-center justify-between rounded-2xl border border-ink-200 bg-white px-4 py-3">
+        <span className="text-sm font-bold text-ink-800">Light / dark</span>
+        <ThemeToggle />
+      </div>
+
+      <InstallAppButton />
 
       <HelpContact variant="card" />
 

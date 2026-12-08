@@ -111,7 +111,7 @@ export function AssignmentPanel({
               {current.vehicles.make} {current.vehicles.model}
             </p>
             <p className="text-xs text-ink-500 mt-0.5">
-              Since {new Date(current.started_at).toLocaleDateString("en-GB", {
+              Since {new Date(current.started_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare",
                 day: "numeric",
                 month: "short",
                 year: "numeric",
@@ -211,10 +211,10 @@ export function AssignmentPanel({
                   {a.vehicles?.make} {a.vehicles?.model}
                 </span>
                 <span className="text-[11px] text-ink-400 font-plate">
-                  {new Date(a.started_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  {new Date(a.started_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" })}
                   {" → "}
                   {a.ended_at
-                    ? new Date(a.ended_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                    ? new Date(a.ended_at).toLocaleDateString("en-GB", { timeZone: "Africa/Harare", day: "numeric", month: "short" })
                     : "now"}
                 </span>
               </div>
