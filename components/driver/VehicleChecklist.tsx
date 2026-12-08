@@ -155,6 +155,10 @@ export function VehicleChecklist({
       toast.error("Enter the current mileage before submitting.");
       return;
     }
+    if (odo < Number(currentOdometer)) {
+      toast.error(`This reading is lower than the last one (${Number(currentOdometer).toLocaleString()} km). Check the odometer.`);
+      return;
+    }
     const payload = items.map((i) => {
       const res = results[i.id] ?? "pass";
       return { checklist_item_id: i.id, result: res, notes: res !== "pass" ? itemNotes[i.id] || undefined : undefined };

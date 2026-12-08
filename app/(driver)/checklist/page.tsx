@@ -113,7 +113,7 @@ export default async function DriverChecklistPage({
           </p>
           <h1 className="text-2xl font-bold text-ink-900 mt-1">Pick a vehicle</h1>
           <p className="text-sm text-ink-500 mt-1">
-            You hold {vehicles.length} vehicles — choose which one to inspect.
+            {vehicles.length} vehicles available to you — choose the one you are driving today.
           </p>
         </header>
         <div className="space-y-2">

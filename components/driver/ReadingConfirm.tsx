@@ -13,7 +13,11 @@ export function useReadingConfirm() {
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   const ask = useCallback((message: string, confirmable = true) => {
-    setState({ message, confirmable });
+    // ask() is usually called inside startTransition. A state update made
+    // there is held back until the transition ends — which waits on this
+    // very promise, so the dialog never appeared and the button hung on
+    // "Starting…". setTimeout runs the update outside the transition.
+    setTimeout(() => setState({ message, confirmable }), 0);
     return new Promise<boolean>((resolve) => { resolver.current = resolve; });
   }, []);
 

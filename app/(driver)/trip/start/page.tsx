@@ -65,6 +65,18 @@ export default async function DriverStartTripPage() {
     supabase.schema("app").rpc("fn_vehicles_on_trip"),
   ]);
 
+  // Was a daily checklist done today (Harare time)? Only nag if not.
+  const harareMidnight = new Date(
+    new Date().toLocaleString("en-CA", { timeZone: "Africa/Harare" }).slice(0, 10) + "T00:00:00+02:00",
+  ).toISOString();
+  const { count: checklistsToday } = await supabase
+    .schema("app")
+    .from("inspections")
+    .select("id", { count: "exact", head: true })
+    .eq("driver_id", driver.id)
+    .gte("created_at", harareMidnight);
+  const checklistDone = (checklistsToday ?? 0) > 0;
+
   // A pool vehicle is for anyone — but only one person at a time. Marking the
   // busy ones here means the driver sees that before filling in the form,
   // instead of being refused by the database after it.
@@ -104,7 +116,14 @@ export default async function DriverStartTripPage() {
         <h1 className="text-2xl font-bold text-ink-900">Start trip</h1>
       </header>
 
-      {vehicles.length > 0 && (
+      {vehicles.length > 0 && checklistDone && (
+        <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-3">
+          <ClipboardCheck className="h-5 w-5 text-emerald-600 shrink-0" />
+          <p className="text-sm font-semibold text-emerald-900">Today&apos;s checklist is done ✓</p>
+        </div>
+      )}
+
+      {vehicles.length > 0 && !checklistDone && (
         <Link
           href="/checklist"
           className="flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 active:scale-[0.99] transition-transform"

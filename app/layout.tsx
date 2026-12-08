@@ -1,3 +1,4 @@
+import { SelectNumberOnFocus } from "@/components/pwa/SelectNumberOnFocus";
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
@@ -86,10 +87,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-full flex flex-col">
         {children}
-        <Toaster richColors position="top-right" />
+        <Toaster richColors position="top-center" />
         <ServiceWorkerRegister />
         <StuckRecovery />
         <InstallPrompt />
+        <SelectNumberOnFocus />
       </body>
     </html>
   );
