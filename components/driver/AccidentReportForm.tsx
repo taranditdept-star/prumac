@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { AlertOctagon, Send, MapPin, Phone, ShieldCheck, Clock } from "lucide-react";
 import { reportAccident } from "@/actions/accidents";
 import { PhotoUploader } from "@/components/primitives/PhotoUploader";
-import { Progress, Step, Question, nextBtn, skipBtn, field, area, card, BigChoice, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
+import { Progress, Step, Question, nextBtn, skipBtn, field, area, card, BigChoice, Summary, Row, StickySubmit, scrollTop, useStepHistory } from "@/components/driver/Wizard";
 import type { CountryCode } from "@/types/domain";
 
 interface VehicleOpt {
@@ -67,6 +67,7 @@ export function AccidentReportForm({ vehicle, activeTripId }: AccidentReportForm
   const [injuries, setInjuries] = useState(draft.injuries === "1");
   const [photoPaths, setPhotoPaths] = useState<string[]>([]);
   const [step, setStep] = useState(0);
+  useStepHistory(step, setStep);
   // Snapshot of the typed fields, refreshed on every step change (summary).
   const [snap, setSnap] = useState<Record<string, string>>(draft);
   const [answeredInj, setAnsweredInj] = useState(draft.injuries === "1" || "injuries_details" in draft);

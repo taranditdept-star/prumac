@@ -4,7 +4,7 @@ import { useState, useTransition, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CheckCircle2, AlertCircle, XCircle, ArrowLeftRight, Search } from "lucide-react";
-import { Progress, Step, Question, chip, nextBtn, field, area, bigInput, card, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
+import { Progress, Step, Question, chip, nextBtn, field, area, bigInput, card, Summary, Row, StickySubmit, scrollTop, useStepHistory } from "@/components/driver/Wizard";
 import { initiateHandover, confirmTakeover } from "@/actions/handovers";
 
 interface ChecklistItem {
@@ -60,6 +60,7 @@ export function HandoverChecklist(props: Props) {
   const NOTES = FIRST_ITEM + items.length;
   const SUMMARY = NOTES + 1;
   const [step, setStep] = useState(0);
+  useStepHistory(step, setStep);
   const [q, setQ] = useState("");
   const go = (n: number) => {
     setStep(n);

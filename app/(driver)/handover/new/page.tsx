@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ArrowLeft, Truck, ChevronRight, ArrowLeftRight } from "lucide-react";
@@ -148,8 +149,6 @@ export default async function NewHandoverPage({
 
 function BackLink() {
   return (
-    <Link href="/handover" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-      <ArrowLeft className="h-4 w-4" /> Handovers
-    </Link>
+    <BackButton variant="text" fallback="/handover" />
   );
 }

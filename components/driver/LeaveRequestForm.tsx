@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { CalendarPlus } from "lucide-react";
 import { requestLeave, cancelLeave } from "@/actions/leave";
 import { LEAVE_TYPES } from "@/lib/validation/leave";
-import { Progress, Step, Question, chip, nextBtn, field, area, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
+import { Progress, Step, Question, chip, nextBtn, field, area, Summary, Row, StickySubmit, scrollTop, useStepHistory } from "@/components/driver/Wizard";
 
 export function LeaveRequestForm() {
   const [open, setOpen] = useState(false);
@@ -15,6 +15,7 @@ export function LeaveRequestForm() {
   const router = useRouter();
   const today = todayHarare();
   const [step, setStep] = useState(0);
+  useStepHistory(step, setStep);
   const [type, setType] = useState<string>("annual");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);

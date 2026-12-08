@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Gauge, MapPin, Clock, Building2, ClipboardCheck, ChevronRight } from "lucide-react";
@@ -93,13 +94,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="p-4 pt-6 space-y-5">
-      <Link
-        href="/home"
-        className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Home
-      </Link>
+      <BackButton variant="text" fallback="/home" />
 
       {/* WhatsApp Log Book post first: it is the next thing the driver does
           after starting (OUT) and after ending (IN). */}

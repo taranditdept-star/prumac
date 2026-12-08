@@ -1,9 +1,10 @@
 "use client";
 
+import { useStepHistory } from "@/components/driver/Wizard";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Play, Gauge, Camera, X, ShieldCheck, FileText } from "lucide-react";
+import { Play, Gauge, Camera, X, ShieldCheck, FileText, Pencil } from "lucide-react";
 import { startTrip, attachTripPhoto } from "@/actions/trips";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
 import { OdometerOcr } from "@/components/ocr/OdometerOcr";
@@ -88,6 +89,7 @@ export function DriverStartTripForm({
   // Wizard state. A returning driver (route remembered) goes straight from
   // the reading to the summary: type km, press Go, press Start.
   const [step, setStep] = useState(0);
+  useStepHistory(step, setStep);
   const [km, setKm] = useState(String(currentOdometer));
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -303,7 +305,10 @@ export function DriverStartTripForm({
       </div>
 
       <div className={step === 4 ? "animate-in fade-in slide-in-from-bottom-4 duration-300 space-y-2" : "hidden"}>
-        <p className="text-lg font-bold text-ink-900">Ready to go</p>
+        <div>
+          <p className="text-lg font-bold text-ink-900">Ready to go</p>
+          <p className="text-sm text-ink-500">Tap a line to change it.</p>
+        </div>
         <div className="rounded-2xl bg-white border border-ink-200 divide-y divide-ink-100 overflow-hidden">
           <Row label="Odometer" value={`${formatKm(Number(km) || 0)} km`} onClick={() => go(0)} />
           <Row label="Route" value={`${from || "—"} → ${to || "—"}`} onClick={() => go(1)} />
@@ -403,8 +408,11 @@ export function DriverStartTripForm({
 function Row({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="w-full flex items-center justify-between gap-3 px-4 h-12 text-left active:bg-ink-50">
-      <span className="text-xs text-ink-500">{label}</span>
-      <span className="text-sm font-semibold text-ink-900 truncate">{value}</span>
+      <span className="text-xs text-ink-500 shrink-0">{label}</span>
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="text-sm font-semibold text-ink-900 truncate">{value}</span>
+        <Pencil aria-hidden className="h-4 w-4 shrink-0 text-orange-500" />
+      </span>
     </button>
   );
 }

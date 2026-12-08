@@ -8,7 +8,7 @@ import { OcrButton } from "@/components/ocr/OcrButton";
 import { submitRepairClaim } from "@/actions/repairs";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { SinglePhotoInput } from "@/components/primitives/SinglePhotoInput";
-import { Progress, Step, Question, chip, nextBtn, skipBtn, area, bigInput, card, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
+import { Progress, Step, Question, chip, nextBtn, skipBtn, area, bigInput, card, Summary, Row, StickySubmit, scrollTop, useStepHistory } from "@/components/driver/Wizard";
 import type { CountryCode } from "@/types/domain";
 
 export interface RepairVehicle {
@@ -46,6 +46,7 @@ export function RepairClaimForm({ vehicles, subsidiaries }: Props) {
   const [currency, setCurrency] = useState("USD");
   const firstStep = vehicles.length > 1 ? 0 : 1;
   const [step, setStep] = useState(firstStep);
+  useStepHistory(step, setStep);
   const go = (n: number, focusId?: string) => {
     setStep(n);
     scrollTop();

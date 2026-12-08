@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -69,9 +70,7 @@ export default async function DriverInspectionPage({
   if (!templateId || !trip.vehicles) {
     return (
       <div className="p-4 pt-6">
-        <Link prefetch={false} href={`/trip/${tripId}`} className="inline-flex items-center gap-1.5 text-sm text-ink-500">
-          <ArrowLeft className="h-4 w-4" /> Trip
-        </Link>
+        <BackButton variant="text" fallback={`/trip/${tripId}`} />
         <p className="mt-6 text-sm text-rose-600">
           No inspection template available for this vehicle.
         </p>
@@ -98,9 +97,7 @@ export default async function DriverInspectionPage({
 
   return (
     <div className="p-4 pt-6 space-y-5">
-      <Link prefetch={false} href={`/trip/${tripId}`} className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-        <ArrowLeft className="h-4 w-4" /> Back to trip
-      </Link>
+      <BackButton variant="text" fallback={`/trip/${tripId}`} />
 
       <header>
         <p className="text-xs text-ink-400 font-semibold">

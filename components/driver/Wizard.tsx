@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Pencil } from "lucide-react";
 
 /**
  * Tiny kit for "one question at a time" driver forms (pattern from
@@ -74,7 +75,10 @@ export function Row({ label, value, onClick }: { label: string; value: ReactNode
   return (
     <button type="button" onClick={onClick} className="w-full flex items-center justify-between gap-3 px-4 min-h-12 py-2 text-left active:bg-ink-50">
       <span className="text-sm text-ink-500 shrink-0">{label}</span>
-      <span className="text-sm font-semibold text-ink-900 truncate text-right">{value}</span>
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="text-sm font-semibold text-ink-900 truncate text-right">{value}</span>
+        <Pencil aria-hidden className="h-4 w-4 shrink-0 text-orange-500" />
+      </span>
     </button>
   );
 }
@@ -113,4 +117,41 @@ export function scrollTop() {
 /** Bottom spacer so the last bit of a step clears the floating dock. */
 export function DockSpacer() {
   return <div aria-hidden className="h-[calc(env(safe-area-inset-bottom)+6rem)]" />;
+}
+
+/**
+ * Makes the phone's back button (and our own back arrow) walk back through the
+ * questions one at a time, to exactly the screen the driver was on before,
+ * instead of dropping them out of the form.
+ *
+ * Every step the driver reaches becomes a browser history entry. Next.js keeps
+ * its own data in history.state, so it is always spread back in.
+ */
+export function useStepHistory(step: number, setStep: (n: number) => void) {
+  const current = useRef(step);
+  const fromPop = useRef(false);
+  const first = useRef(true);
+
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const n = (e.state as { wiz?: number } | null)?.wiz;
+      const target = typeof n === "number" ? n : 0;
+      if (target === current.current) return;
+      fromPop.current = true;
+      setStep(target);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [setStep]);
+
+  useEffect(() => {
+    current.current = step;
+    if (first.current) {
+      first.current = false;
+      window.history.replaceState({ ...window.history.state, wiz: step }, "");
+      return;
+    }
+    if (fromPop.current) { fromPop.current = false; return; }
+    window.history.pushState({ ...window.history.state, wiz: step }, "");
+  }, [step]);
 }

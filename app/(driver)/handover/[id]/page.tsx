@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowLeftRight, CheckCircle2, AlertCircle, XCircle } from "lucide-react";
@@ -76,9 +77,7 @@ export default async function HandoverDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="p-4 pt-6 space-y-5">
-      <Link href="/handover" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-        <ArrowLeft className="h-4 w-4" /> Handovers
-      </Link>
+      <BackButton variant="text" fallback="/handover" />
 
       <header>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 px-3 py-1 mb-2">

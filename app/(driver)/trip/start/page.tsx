@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import { ArrowLeft, AlertCircle, ClipboardCheck, ChevronRight } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -107,13 +108,7 @@ export default async function DriverStartTripPage() {
   return (
     <div className="px-4 pt-3 pb-4 space-y-3">
       <header className="flex items-center gap-2">
-        <Link
-          href="/home"
-          aria-label="Back to home"
-          className="h-10 w-10 -ml-2 rounded-full inline-flex items-center justify-center text-ink-600 active:bg-ink-100 transition-colors"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackButton />
         <h1 className="text-xl font-bold text-ink-900">Start trip</h1>
       </header>
 

@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import { ArrowLeft, UserPen } from "lucide-react";
 import { requireDriverAccess } from "@/lib/auth/driver";
@@ -62,9 +63,7 @@ export default async function DriverProfilePage() {
 
   return (
     <div className="space-y-5 p-4 pt-6">
-      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500">
-        <ArrowLeft className="h-4 w-4" /> {t("home")}
-      </Link>
+      <BackButton variant="text" fallback="/home" />
 
       <div className="flex items-center justify-between rounded-2xl border border-ink-200 bg-white px-4 py-3">
         <span className="text-sm font-bold text-ink-800">{t("language")}</span>

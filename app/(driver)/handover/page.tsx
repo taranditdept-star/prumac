@@ -1,3 +1,4 @@
+import { BackButton } from "@/components/driver/BackButton";
 import Link from "next/link";
 import {
   ArrowLeft, ArrowLeftRight, ChevronRight, ArrowDownLeft, ArrowUpRight, Plus,
@@ -39,9 +40,7 @@ export default async function HandoverListPage() {
 
   return (
     <div className="p-4 pt-6 space-y-5">
-      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-        <ArrowLeft className="h-4 w-4" /> Home
-      </Link>
+      <BackButton variant="text" fallback="/home" />
 
       <header className="flex items-start justify-between gap-3">
         <div>

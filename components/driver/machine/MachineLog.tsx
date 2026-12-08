@@ -1,5 +1,6 @@
 "use client";
 
+import { BackButton } from "@/components/driver/BackButton";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -132,9 +133,7 @@ export function MachineLog(props: Props) {
   return (
     <div className="space-y-4 pb-8">
       <div className="flex items-center gap-3">
-        <Link href="/home" className="h-11 w-11 rounded-2xl bg-white border border-ink-200 flex items-center justify-center">
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+        <BackButton className="ml-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xl font-extrabold text-ink-900 font-plate">{vehicle.plate_number}</p>
           <p className="text-xs text-ink-500">{MACHINE_LABEL[vehicle.machine_type]} · {vehicle.make} {vehicle.model}</p>
@@ -155,9 +154,7 @@ export function MachineLog(props: Props) {
 function Picker({ vehicles }: { vehicles: MachineVehicle[] }) {
   return (
     <div className="space-y-4 pb-8">
-      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-        <ArrowLeft className="h-4 w-4" /> Home
-      </Link>
+      <BackButton variant="text" fallback="/home" />
       <h1 className="text-2xl font-extrabold text-ink-900">Which machine today?</h1>
       {vehicles.length === 0 && <p className="text-ink-500">No machines set up yet. Ask the office.</p>}
       <div className="grid gap-3">

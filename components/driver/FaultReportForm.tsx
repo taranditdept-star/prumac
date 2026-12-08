@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Send } from "lucide-react";
-import { Progress, Step, Question, chip, nextBtn, skipBtn, area, card, Summary, Row, StickySubmit, scrollTop } from "@/components/driver/Wizard";
+import { Progress, Step, Question, chip, nextBtn, skipBtn, area, card, Summary, Row, StickySubmit, scrollTop, useStepHistory } from "@/components/driver/Wizard";
 import { reportFault } from "@/actions/faults";
 import { PhotoInput } from "@/components/primitives/PhotoInput";
 import { FAULT_CATEGORIES } from "@/lib/validation/fault";
@@ -39,6 +39,7 @@ export function FaultReportForm({ vehicle, activeTripId }: FaultReportFormProps)
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [category, setCategory] = useState<string>("engine");
   const [step, setStep] = useState(0);
+  useStepHistory(step, setStep);
   const [desc, setDesc] = useState("");
   const go = (n: number) => {
     setStep(n);
