@@ -60,6 +60,11 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
     setSelectedIdState(id);
     setPicking(false);
     try { localStorage.setItem("prumac:last-vehicle", id); } catch { /* private mode */ }
+    // Straight to the reading: scroll up and open the number pad.
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      document.querySelector<HTMLInputElement>("input[name=start_odometer_km]")?.focus();
+    }, 50);
   };
   const selected = free.find((v) => v.id === selectedId) ?? null;
   const multiple = vehicles.length > 1;
