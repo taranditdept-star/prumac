@@ -113,7 +113,11 @@ export default async function TripsPage({
   const applyFilters = (qb: any) => {
     if (range) qb = qb.gte("started_at", range.start).lt("started_at", range.end);
     if (vehicleId) qb = qb.eq("vehicle_id", vehicleId);
-    if (qText) qb = qb.ilike("route_description", `%${qText}%`);
+    for (const w of qText.toLowerCase().split(/\s+/).filter(Boolean)) {
+      // Every word typed must appear somewhere on the trip: route, plate,
+      // driver, company, reason, reading or date (see migration 0087).
+      qb = qb.like("search_text", `%${w.replace(/[%_,()]/g, "")}%`);
+    }
     return qb;
   };
 

@@ -72,7 +72,7 @@ export function TripsFilters({ vehicles, months }: Props) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search route…"
+            placeholder="Search plate, driver, route, company…"
             className="h-10 w-full rounded-xl border border-ink-200 bg-white pl-10 pr-4 text-sm placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
           />
         </form>

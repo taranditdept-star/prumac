@@ -101,7 +101,11 @@ export async function GET(request: NextRequest) {
   if (range) q = q.gte("started_at", range.start).lt("started_at", range.end);
   if (vehicleId) q = q.eq("vehicle_id", vehicleId);
   if (statusFilter) q = q.eq("status", statusFilter);
-  if (qText) q = q.ilike("route_description", `%${qText}%`);
+  for (const w of qText.toLowerCase().split(/\s+/).filter(Boolean)) {
+    // Every word typed must appear somewhere on the trip: route, plate,
+    // driver, company, reason, reading or date (see migration 0087).
+    q = q.like("search_text", `%${w.replace(/[%_,()]/g, "")}%`);
+  }
   q = q
     .order("started_at", { ascending: true, nullsFirst: false })
     .limit(EXPORT_LIMIT);
