@@ -9,6 +9,7 @@ import { signInWithEmail } from "@/actions/auth";
 import { signInWithEmailForm } from "@/actions/auth-form";
 import { useDriverLang } from "@/lib/i18n/driver";
 import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
+import { APP_VERSION } from "@/lib/version";
 
 // Only the username is remembered on the device — never the password.
 const LAST_ID_KEY = "prumac:lastUsername";
@@ -96,7 +97,7 @@ export default function LoginForm() {
           <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-white/70">
             Live tracking, trips, maintenance, billing and safety — unified for the entire Ensign fleet.
           </p>
-          <p className="mt-7 text-[11px] text-white/45">© 2026 Ensign Holdings · PRUMAC Fleet</p>
+          <p className="mt-7 text-[11px] text-white/45">© 2026 Ensign Holdings · PRUMAC Fleet · v{APP_VERSION}</p>
         </div>
       </div>
 
@@ -201,6 +202,7 @@ export default function LoginForm() {
           <a href="/login/forgot" className="text-base font-bold text-orange-600 underline">{t("forgotLink")}</a>
         </p>
         <div className="mt-3"><HelpContact /></div>
+        <p className="mt-6 text-center text-[11px] text-ink-400">PRUMAC Connect · Version {APP_VERSION}</p>
       </div>
     </div>
   );

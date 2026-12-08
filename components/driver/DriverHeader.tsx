@@ -8,6 +8,7 @@ import { LogOut, Phone, IdCard, X, ShieldCheck, UserPen, ChevronRight, Building2
 import { signOut } from "@/actions/auth";
 import { flush, clearOutbox } from "@/lib/offline/outbox";
 import { Logo } from "@/components/brand/Logo";
+import { APP_VERSION } from "@/lib/version";
 import { useDriverLang } from "@/lib/i18n/driver";
 import { HelpContact, LangToggle } from "@/components/driver/HelpContact";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -141,7 +142,7 @@ export function DriverHeader({
                     </p>
                     <div className="inline-flex items-center gap-1.5 mt-1 rounded-full bg-emerald-50 px-2.5 py-0.5">
                       <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                      <span className="text-[10px] uppercase tracking-[0.14em] text-emerald-700 font-bold">
+                      <span className="text-xs text-emerald-700 font-semibold">
                         {t("activeDriver")}
                       </span>
                     </div>
@@ -232,7 +233,7 @@ export function DriverHeader({
 
                 <div className="flex items-center justify-center gap-2 mt-5 opacity-80">
                   <Logo height={20} />
-                  <span className="text-[10px] text-ink-400">· v1.0</span>
+                  <span className="text-[10px] text-ink-400">· Version {APP_VERSION}</span>
                 </div>
               </div>
             </motion.div>
@@ -260,7 +261,7 @@ function InfoRow({
         <Icon className="h-4 w-4" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold">{label}</p>
+        <p className="text-xs text-ink-400 font-semibold">{label}</p>
         <p className={`text-sm font-semibold text-ink-900 truncate mt-0.5 ${mono ? "font-plate" : ""}`}>
           {value}
         </p>
