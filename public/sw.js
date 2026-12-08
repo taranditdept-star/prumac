@@ -15,13 +15,21 @@
 // Nothing here may wait forever. A request with no deadline is what left the
 // launch splash up for 45 minutes.
 
-const SHELL = "prumac-shell-v9";
+const SHELL = "prumac-shell-v10";
 const ASSETS = "prumac-assets";
 const PAGES = "prumac-pages";
 const KEEP = [SHELL, ASSETS, PAGES];
 
 const NAV_TIMEOUT_MS = 5000;
 const ASSET_TIMEOUT_MS = 8000;
+/**
+ * A script or stylesheet the open page is waiting for. 8 seconds was killing
+ * them on slow links (answering 504), which left the page drawn but dead:
+ * every button did nothing. Slow must still arrive; only truly stuck gives up.
+ */
+const PAGE_ASSET_TIMEOUT_MS = 60000;
+/** Background downloads at a time, so they never starve the open page. */
+const WARM_CONCURRENCY = 3;
 const WARM_TIMEOUT_MS = 8000;
 /** Total time one warm run may take, so it never outlives the worker. */
 const WARM_BUDGET_MS = 45000;
@@ -62,6 +70,64 @@ function fetchWithTimeout(request, ms) {
 }
 
 const page = (path) => new Request(path, { credentials: "same-origin" });
+
+/**
+ * Cache lookup for a build file. The file name is a content hash, so the same
+ * name is always the same file — but every deploy adds a new "?dpl=…" to the
+ * URL. Matching on the full URL made each update re-download every script,
+ * changed or not. Ignore the query for these.
+ */
+function matchAsset(cacheOrCaches, request) {
+  const url = new URL(typeof request === "string" ? request : request.url, self.location.origin);
+  return cacheOrCaches.match(request, isHashed(url.pathname) ? { ignoreSearch: true } : undefined);
+}
+
+const BUILD_MARKER = "/__prumac-build";
+
+/**
+ * Notice a new version of the app. Every page carries its build id in its
+ * script URLs ("?dpl=…"). When a page fresh from the network shows a different
+ * id from last time, every saved screen belongs to the old version — and a
+ * slow connection would otherwise keep showing drivers the old screens.
+ * Throw them away and save new ones.
+ */
+async function noteBuild(html) {
+  const m = /[?&]dpl=(dpl_[A-Za-z0-9]+)/.exec(html);
+  if (!m) return false;
+  const shell = await caches.open(SHELL);
+  const prev = await shell.match(BUILD_MARKER);
+  const prevId = prev ? await prev.text() : null;
+  if (prevId === m[1]) return false;
+  await shell.put(BUILD_MARKER, new Response(m[1]));
+  if (!prevId) return false;
+  await caches.delete(PAGES);
+  return true;
+}
+
+/** Keep a page that just arrived from the network. */
+async function keepPage(path, res) {
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.includes("text/html")) return;
+  const changed = await noteBuild(await res.clone().text());
+  if (isDriverPage(path)) await (await caches.open(PAGES)).put(path, res);
+  if (changed) await warmPages([path]);
+}
+
+/** Tell the screen that showed a saved copy that the real one has arrived. */
+async function tellFresh(event, path) {
+  const id = event.resultingClientId || event.clientId;
+  const client = id ? await self.clients.get(id) : null;
+  if (client) client.postMessage({ type: "fresh", path });
+}
+
+/** Run tasks a few at a time instead of all at once. */
+async function pool(items, limit, fn) {
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (i < items.length) await fn(items[i++]);
+  });
+  await Promise.all(workers);
+}
 
 /** Never store a redirect or an error under a URL we will serve back. */
 async function putIfUsable(cache, key, res) {
@@ -134,10 +200,10 @@ function driverLinks(html) {
 }
 
 async function saveAssets(cache, html) {
-  await Promise.all(staticUrls(html).map(async (url) => {
-    if (await cache.match(url)) return; // content-hashed: already the right file
+  await pool(staticUrls(html), WARM_CONCURRENCY, async (url) => {
+    if (await matchAsset(cache, url)) return; // content-hashed: already the right file
     try { await putIfUsable(cache, url, await fetchWithTimeout(page(url), ASSET_TIMEOUT_MS)); } catch { /* skip */ }
-  }));
+  });
 }
 
 async function needsWarm() {
@@ -238,8 +304,9 @@ self.addEventListener("fetch", (event) => {
       try {
         const res = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
         lastFailureAt = 0;
-        if (res.ok && !res.redirected && isDriverPage(path)) {
-          await (await caches.open(PAGES)).put(path, res);
+        if (res.ok && !res.redirected) {
+          await keepPage(path, res);
+          await tellFresh(event, path);
         }
       } catch {
         lastFailureAt = Date.now();
@@ -254,12 +321,22 @@ self.addEventListener("fetch", (event) => {
           const hit = (await saved()) ?? (await homeInstead());
           if (hit) { event.waitUntil(revalidate()); return hit; }
         }
+        // The request itself is never abandoned: if it is only slow, its answer
+        // is still kept when it lands (see the catch below).
+        const net = fetch(request);
+        const timed = new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error("timeout")), NAV_TIMEOUT_MS);
+          net.then(
+            (r) => { clearTimeout(timer); resolve(r); },
+            (e) => { clearTimeout(timer); reject(e); },
+          );
+        });
         try {
-          const res = await fetchWithTimeout(request, NAV_TIMEOUT_MS);
+          const res = await timed;
           lastFailureAt = 0;
-          if (res.ok && !res.redirected && isDriverPage(path)) {
+          if (res.ok && !res.redirected) {
             const copy = res.clone();
-            caches.open(PAGES).then((c) => c.put(path, copy)).catch(() => {});
+            event.waitUntil(keepPage(path, copy).catch(() => {}));
           }
           return res;
         } catch (err) {
@@ -269,7 +346,19 @@ self.addEventListener("fetch", (event) => {
           const hit = (await saved())
             ?? (await homeInstead())
             ?? (await caches.match(path, { cacheName: SHELL }));
-          if (hit) return hit;
+          if (hit) {
+            // Slow, not dead: when the real page does arrive, keep it and tell
+            // the screen, so the driver is not left on an old copy.
+            event.waitUntil(
+              net.then(async (res) => {
+                if (!res.ok || res.redirected) return;
+                lastFailureAt = 0;
+                await keepPage(path, res);
+                await tellFresh(event, path);
+              }).catch(() => {}),
+            );
+            return hit;
+          }
           const offline = await caches.match(OFFLINE_URL, { cacheName: SHELL });
           if (offline) return offline;
           throw err;
@@ -287,10 +376,11 @@ self.addEventListener("fetch", (event) => {
   ) {
     event.respondWith(
       (async () => {
-        const cached = await caches.match(request);
+        const cached = await matchAsset(caches, request);
         if (cached) return cached;
         try {
-          const res = await fetchWithTimeout(request, ASSET_TIMEOUT_MS);
+          const waited = request.destination === "script" || request.destination === "style";
+          const res = await fetchWithTimeout(request, waited ? PAGE_ASSET_TIMEOUT_MS : ASSET_TIMEOUT_MS);
           if (res.ok && !res.redirected) {
             const copy = res.clone();
             caches.open(isHashed(url.pathname) ? ASSETS : SHELL)
