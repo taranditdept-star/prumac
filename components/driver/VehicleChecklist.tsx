@@ -1,5 +1,6 @@
 "use client";
 
+import { useStepHistory } from "@/components/driver/Wizard";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -82,6 +83,8 @@ export function VehicleChecklist({
 
   const [index, setIndex] = useState(total ? 0 : REVIEW); // current item, or REVIEW
   const [flagging, setFlagging] = useState(false); // "Problem" tapped on the current card
+  // Back (arrow or phone button) returns to the previous check, not to Home.
+  useStepHistory(index, (i) => { setFlagging(false); setIndex(i); });
   const [results, setResults] = useState<Record<string, Result>>(
     // A known-issue item starts at its fault severity (not "pass"), so leaving
     // it untouched keeps the fault open rather than silently resolving it.

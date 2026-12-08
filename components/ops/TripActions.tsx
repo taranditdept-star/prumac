@@ -18,7 +18,7 @@ import { useReadingConfirm } from "@/components/driver/ReadingConfirm";
 import { checkEndReading, isConfirmable, issueMessage } from "@/lib/trips/reading-checks";
 import { enqueue, flush } from "@/lib/offline/outbox";
 import { rememberReading, withTimeout, looksOffline } from "@/lib/offline/local-trip";
-import { Step, Question, nextBtn, field, card, StickySubmit } from "@/components/driver/Wizard";
+import { Step, Question, nextBtn, field, card, StickySubmit, useStepHistory } from "@/components/driver/Wizard";
 import type { TripStatus } from "@/types/domain";
 
 interface TripActionsProps {
@@ -45,6 +45,13 @@ export function TripActions({ tripId, status, startOdometer, isManager, share, v
   // Drivers get the one-question-at-a-time end flow; managers keep the form.
   const driverFlow = !isManager && !!vehicleId;
   const [endStep, setEndStep] = useState(0);
+  // Back (arrow or phone button) steps out of the end-trip questions one at a
+  // time, then back to the trip itself.
+  useStepHistory(showCancelForm ? "cancel" : showEndForm ? `end${endStep}` : "trip", (s) => {
+    setShowCancelForm(s === "cancel");
+    setShowEndForm(s.startsWith("end"));
+    setEndStep(s.startsWith("end") ? Number(s.slice(3)) || 0 : 0);
+  });
 
   function call(fn: () => Promise<unknown>) {
     startTransition(async () => {

@@ -15,7 +15,12 @@ export function LeaveRequestForm() {
   const router = useRouter();
   const today = todayHarare();
   const [step, setStep] = useState(0);
-  useStepHistory(step, setStep);
+  // "My leave" (the list) is screen -1, so back from the first question
+  // returns to it rather than leaving the page.
+  useStepHistory(open ? step : -1, (s) => {
+    if (s < 0) setOpen(false);
+    else { setOpen(true); setStep(s); }
+  });
   const [type, setType] = useState<string>("annual");
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);

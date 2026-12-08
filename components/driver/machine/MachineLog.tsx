@@ -1,5 +1,6 @@
 "use client";
 
+import { useStepHistory } from "@/components/driver/Wizard";
 import { BackButton } from "@/components/driver/BackButton";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -253,6 +254,7 @@ function OpenDay(props: Props & { vehicle: MachineVehicle; day: MachineDay }) {
   const type = vehicle.machine_type;
   const unit = unitShort(type);
   const [mode, setMode] = useState<Mode>("home");
+  useStepHistory(mode, setMode);
   const sum = summarise(type, day, entries);
   const share: ShareMachine = { type, plate: vehicle.plate_number, driverName, day, entries };
   const closed = day.status === "closed";

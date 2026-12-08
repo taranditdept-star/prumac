@@ -121,28 +121,33 @@ export function DockSpacer() {
 
 /**
  * Makes the phone's back button (and our own back arrow) walk back through the
- * questions one at a time, to exactly the screen the driver was on before,
- * instead of dropping them out of the form.
+ * screens of a form one at a time, to exactly the one the driver was on
+ * before, instead of dropping them out of the form.
  *
- * Every step the driver reaches becomes a browser history entry. Next.js keeps
- * its own data in history.state, so it is always spread back in.
+ * `step` is whatever identifies the current screen (a number or a short
+ * string). Every screen the driver reaches becomes a browser history entry.
+ * Next.js keeps its own data in history.state, so it is always spread back in.
  */
-export function useStepHistory(step: number, setStep: (n: number) => void) {
+export function useStepHistory<T extends number | string>(step: T, setStep: (n: T) => void) {
   const current = useRef(step);
+  const initial = useRef(step);
+  const apply = useRef(setStep);
   const fromPop = useRef(false);
   const first = useRef(true);
 
+  useEffect(() => { apply.current = setStep; });
+
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      const n = (e.state as { wiz?: number } | null)?.wiz;
-      const target = typeof n === "number" ? n : 0;
+      const n = (e.state as { wiz?: T } | null)?.wiz;
+      const target = n === undefined || n === null ? initial.current : n;
       if (target === current.current) return;
       fromPop.current = true;
-      setStep(target);
+      apply.current(target);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [setStep]);
+  }, []);
 
   useEffect(() => {
     current.current = step;
