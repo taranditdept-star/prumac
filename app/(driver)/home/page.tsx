@@ -12,7 +12,6 @@ import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
 import { AttendanceBanner } from "@/components/attendance/AttendanceBanner";
 import { getDriverT } from "@/lib/i18n/driver-server";
 import type { DriverKey } from "@/lib/i18n/driver-dict";
-import { HelpContact } from "@/components/driver/HelpContact";
 import type { CountryCode, TripStatus } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -251,7 +250,6 @@ export default async function DriverHomePage() {
         )}
       </section>
 
-      <HelpContact />
     </div>
   );
 }
