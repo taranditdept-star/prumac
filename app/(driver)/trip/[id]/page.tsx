@@ -7,6 +7,8 @@ import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
 import { TripActions } from "@/components/ops/TripActions";
 import { GpsTracker } from "@/components/driver/GpsTracker";
+import { ShareToWhatsApp } from "@/components/driver/ShareToWhatsApp";
+import { purposeText } from "@/lib/trip-purposes";
 import type { CountryCode, TripStatus } from "@/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,7 @@ interface TripDetail {
   driver_id: string;
   status: TripStatus;
   purpose: string;
+  purpose_detail: string | null;
   route_description: string | null;
   origin_label: string | null;
   destination_label: string | null;
@@ -46,7 +49,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
     .schema("app")
     .from("trips")
     .select(`
-      id, driver_id, status, purpose, route_description, origin_label, destination_label,
+      id, driver_id, status, purpose, purpose_detail, route_description, origin_label, destination_label,
       start_odometer_km, end_odometer_km, started_at, ended_at,
       vehicles(plate_number, plate_country, make, model),
       subsidiaries(name)
@@ -134,6 +137,28 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
           value={duration(trip.started_at, trip.ended_at)}
         />
       </div>
+
+      {/* Share to the WhatsApp mileage group — same details as the app record */}
+      {trip.vehicles && trip.status !== "cancelled" && (
+        <ShareToWhatsApp
+          trip={{
+            direction: trip.status === "ended" || trip.status === "completed" ? "IN" : "OUT",
+            driverName: profile.full_name ?? "Driver",
+            plate: trip.vehicles.plate_number,
+            vehicle: `${trip.vehicles.make} ${trip.vehicles.model}`.trim() || null,
+            loggedAt:
+              trip.status === "ended" || trip.status === "completed" ? trip.ended_at : trip.started_at,
+            route:
+              trip.origin_label && trip.destination_label
+                ? `${trip.origin_label} → ${trip.destination_label}`
+                : trip.route_description || "—",
+            startKm: trip.start_odometer_km,
+            endKm: trip.end_odometer_km,
+            billTo: trip.subsidiaries?.name ?? null,
+            purpose: purposeText(trip.purpose, trip.purpose_detail),
+          }}
+        />
+      )}
 
       {trip.subsidiaries && (
         <div className="rounded-2xl bg-white border border-ink-200/70 p-4 flex items-center gap-3">
