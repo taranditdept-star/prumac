@@ -15,12 +15,14 @@
 // Nothing here may wait forever. A request with no deadline is what left the
 // launch splash up for 45 minutes.
 
-const SHELL = "prumac-shell-v10";
+const SHELL = "prumac-shell-v11";
 const ASSETS = "prumac-assets";
 const PAGES = "prumac-pages";
 const KEEP = [SHELL, ASSETS, PAGES];
 
 const NAV_TIMEOUT_MS = 5000;
+/** Extra wait for a slow page when there is no saved copy to show instead. */
+const NAV_PATIENCE_MS = 25000;
 const ASSET_TIMEOUT_MS = 8000;
 /**
  * A script or stylesheet the open page is waiting for. 8 seconds was killing
@@ -89,7 +91,7 @@ const BUILD_MARKER = "/__prumac-build";
  * script URLs ("?dpl=…"). When a page fresh from the network shows a different
  * id from last time, every saved screen belongs to the old version — and a
  * slow connection would otherwise keep showing drivers the old screens.
- * Throw them away and save new ones.
+ * Save them all again.
  */
 async function noteBuild(html) {
   const m = /[?&]dpl=(dpl_[A-Za-z0-9]+)/.exec(html);
@@ -99,9 +101,9 @@ async function noteBuild(html) {
   const prevId = prev ? await prev.text() : null;
   if (prevId === m[1]) return false;
   await shell.put(BUILD_MARKER, new Response(m[1]));
-  if (!prevId) return false;
-  await caches.delete(PAGES);
-  return true;
+  // The old saved screens stay until the new ones overwrite them: on a slow
+  // link an old screen is far better than the offline notice.
+  return Boolean(prevId);
 }
 
 /** Keep a page that just arrived from the network. */
@@ -358,6 +360,26 @@ self.addEventListener("fetch", (event) => {
               }).catch(() => {}),
             );
             return hit;
+          }
+          // Nothing saved for this screen. If the request is only slow (it has
+          // not failed), keep waiting for it: "You're offline" on a phone that
+          // is online is the worst answer we could give.
+          if (err && err.message === "timeout") {
+            try {
+              const res = await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error("timeout")), NAV_PATIENCE_MS);
+                net.then(
+                  (r) => { clearTimeout(timer); resolve(r); },
+                  (e) => { clearTimeout(timer); reject(e); },
+                );
+              });
+              lastFailureAt = 0;
+              if (res.ok && !res.redirected) {
+                const copy = res.clone();
+                event.waitUntil(keepPage(path, copy).catch(() => {}));
+              }
+              return res;
+            } catch { /* really gone: fall through to the offline notice */ }
           }
           const offline = await caches.match(OFFLINE_URL, { cacheName: SHELL });
           if (offline) return offline;

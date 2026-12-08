@@ -42,6 +42,17 @@ const BOOT = `(function(){
       saved.hidden = false;
     }).catch(function(){});
   }
+  // "Try again" retries the screen the driver actually asked for. This notice
+  // is shown AT that screen's address, so a reload is the retry; only when the
+  // address really is /offline is there nothing to reload.
+  function retry(e){
+    if (e) e.preventDefault();
+    if (location.pathname === "/offline") location.href = "/home"; else location.reload();
+  }
+  var again = document.querySelectorAll("[data-retry]");
+  for (var i = 0; i < again.length; i++) again[i].addEventListener("click", retry);
+  // The signal came back while the driver was looking at this: just carry on.
+  window.addEventListener("online", function(){ if (location.pathname !== "/offline") location.reload(); });
   try {
     if (navigator.onLine && navigator.serviceWorker) {
       navigator.serviceWorker.ready.then(function(reg){
@@ -57,27 +68,27 @@ const btn: React.CSSProperties = {
 };
 const ghost: React.CSSProperties = {
   ...btn, height: 46, lineHeight: "46px", marginTop: 10, background: "transparent",
-  border: "1px solid rgba(255,255,255,.18)", color: "#cbd5e1", fontSize: 15, fontWeight: 600,
+  border: "1px solid #e2e8f0", color: "#334155", fontSize: 15, fontWeight: 600,
 };
-const lead: React.CSSProperties = { fontSize: 14, lineHeight: 1.6, color: "#94a3b8", margin: "0 0 24px" };
+const lead: React.CSSProperties = { fontSize: 14, lineHeight: 1.6, color: "#64748b", margin: "0 0 24px" };
 
 export default function OfflinePage() {
   return (
     <main
       style={{
         minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-        background: "#0b1220", color: "#fff", padding: 24, textAlign: "center",
+        background: "#f5f7fb", color: "#0f172a", padding: 24, textAlign: "center",
         fontFamily: 'system-ui, "Segoe UI", Roboto, sans-serif',
       }}
     >
       <div style={{ maxWidth: 340 }}>
         <div
           style={{
-            width: 64, height: 64, borderRadius: 20, background: "rgba(249,115,22,.15)",
+            width: 64, height: 64, borderRadius: 20, background: "#ffedd5",
             display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px",
           }}
         >
-          <WifiOff style={{ width: 30, height: 30, color: "#fb923c" }} />
+          <WifiOff style={{ width: 30, height: 30, color: "#ea580c" }} />
         </div>
 
         <h1 style={{ fontSize: 22, fontWeight: 700, margin: "0 0 10px" }}>You&rsquo;re offline</h1>
@@ -93,14 +104,14 @@ export default function OfflinePage() {
           <p
             style={{
               margin: "0 0 16px", padding: "12px 14px", borderRadius: 14,
-              background: "rgba(249,115,22,.12)", border: "1px solid rgba(249,115,22,.3)",
-              color: "#fdba74", fontSize: 13, lineHeight: 1.55, textAlign: "left",
+              background: "#fff7ed", border: "1px solid #fed7aa",
+              color: "#9a3412", fontSize: 13, lineHeight: 1.55, textAlign: "left",
             }}
           >
             This phone hasn&rsquo;t saved your screens yet. Open PRUMAC once where there is signal
             — even for a few seconds — and it will work without a connection from then on.
           </p>
-          <a href="/offline" style={{ ...btn, background: "#f97316", color: "#fff" }}>
+          <a href="/offline" data-retry style={{ ...btn, background: "#f97316", color: "#fff" }}>
             Try the connection again
           </a>
         </div>
@@ -113,12 +124,12 @@ export default function OfflinePage() {
           <a id="prumac-open" href="/home" style={{ ...btn, background: "#f97316", color: "#fff" }}>
             Open the app
           </a>
-          <a href="/offline" style={ghost}>
+          <a href="/offline" data-retry style={ghost}>
             Try the connection again
           </a>
         </div>
 
-        <p style={{ marginTop: 22, fontSize: 12, color: "#475569", lineHeight: 1.6 }}>
+        <p style={{ marginTop: 22, fontSize: 12, color: "#64748b", lineHeight: 1.6 }}>
           If you are starting or ending a trip, write the odometer reading down — you can enter it
           once you are back in signal.
         </p>
