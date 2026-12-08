@@ -381,8 +381,8 @@ function ReadyToRollHero({
           <p className="text-[11px] text-white/50">{t("yourVehicle")}</p>
           <p className="text-xl font-bold leading-tight truncate">{v.make} {v.model}</p>
           <div className="mt-2 flex items-center gap-2">
-            <PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" />
-            <span className="inline-flex items-center gap-1 text-xs text-white/70 font-plate">
+            <span className="whitespace-nowrap"><PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" /></span>
+            <span className="inline-flex items-center gap-1 text-xs text-white/70 font-plate whitespace-nowrap">
               <Gauge className="h-3.5 w-3.5" />{v.current_odometer_km.toLocaleString()} km
             </span>
           </div>

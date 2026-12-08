@@ -11,7 +11,7 @@ export function PlateBadge({ plate, country, className = "", size = "md" }: Plat
   const isSmall = size === "sm";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white shadow-sm font-plate font-semibold text-ink-900 ${
+      className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white shadow-sm font-plate font-semibold text-ink-900 ${
         isSmall ? "px-2 py-0.5 text-xs" : "px-2.5 py-1 text-sm"
       } ${className}`}
     >

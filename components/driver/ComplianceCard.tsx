@@ -12,18 +12,16 @@ export async function ComplianceCard({ driverId }: { driverId: string }) {
   if (r.flaggedTrips) tips.push(`Check odometer readings — ${r.flaggedTrips} flagged`);
   if (r.staleOpenTrips) tips.push("End your trip when you park");
   return (
-    <section className="rounded-2xl bg-white border border-ink-200 p-4">
+    <section className="rounded-2xl bg-white border border-ink-200/70 px-3 py-2.5">
       <div className="flex items-center gap-3">
         <ShieldCheck className="h-5 w-5 text-emerald-600" />
-        <p className="flex-1 text-sm font-bold text-ink-800">My compliance score · 30 days</p>
-        <span className={`rounded-xl border px-3 py-1 text-lg font-extrabold tabular ${scoreTone(r.score)}`}>{r.score}</span>
+        <p className="flex-1 text-sm font-bold text-ink-800">Compliance <span className="font-normal text-ink-500">· 30 days</span></p>
+        <span className={`rounded-full border px-2.5 py-0.5 text-sm font-extrabold tabular ${scoreTone(r.score)}`}>{r.score}</span>
       </div>
-      {tips.length > 0 ? (
-        <ul className="mt-2 space-y-1 text-sm text-ink-600 list-disc pl-5">
-          {tips.map((t) => <li key={t}>{t}</li>)}
+      {tips.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5 text-xs text-ink-600 list-disc pl-5">
+          {tips.slice(0, 2).map((t) => <li key={t}>{t}</li>)}
         </ul>
-      ) : (
-        <p className="mt-2 text-sm text-emerald-700">Excellent — keep it up!</p>
       )}
     </section>
   );

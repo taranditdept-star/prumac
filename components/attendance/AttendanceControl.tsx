@@ -100,19 +100,18 @@ export function AttendanceControl({
       type="button"
       onClick={mark}
       disabled={isPending}
-      className="group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-orange-500 via-orange-600 to-rose-600 p-4 text-left text-white shadow-lg shadow-orange-600/20 transition-transform active:scale-[0.99] disabled:opacity-70"
+      className="group relative flex w-full items-center gap-3 rounded-2xl bg-white border border-ink-200/70 px-3 py-2.5 text-left shadow-sm transition-transform active:scale-[0.99] disabled:opacity-70"
     >
-      <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/20 blur-2xl" />
-      <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 ring-1 ring-white/30">
-        {isPending ? <Loader2 className="h-6 w-6 animate-spin" /> : <CalendarCheck className="h-6 w-6" />}
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+        {isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <CalendarCheck className="h-5 w-5" />}
       </span>
       <div className="relative min-w-0 flex-1">
-        <p className="text-base font-extrabold leading-tight">
-          {isPending ? "Marking…" : "Mark Attendance"}
+        <p className="text-sm font-bold text-ink-900 leading-tight">
+          {isPending ? "Checking in…" : "Check in for today"}
         </p>
-        <p className="text-xs text-white/85">Check in for today · {todayLabel}</p>
+        <p className="text-[11px] text-ink-500">{todayLabel}</p>
       </div>
-      <span className="relative hidden shrink-0 rounded-xl bg-white px-4 py-2 text-sm font-bold text-orange-600 sm:block">
+      <span className="shrink-0 rounded-full bg-orange-500 px-4 py-2 text-sm font-bold text-white">
         {isPending ? "…" : "Check in"}
       </span>
     </button>
