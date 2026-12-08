@@ -1,3 +1,4 @@
+import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -31,18 +32,8 @@ export default async function NewRepairClaimPage() {
     .filter((v): v is RepairVehicle => v != null);
 
   return (
-    <div className="p-4 pt-6 space-y-5">
-      <Link
-        href="/home"
-        className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
-      >
-        <ArrowLeft className="h-4 w-4" /> Home
-      </Link>
-
-      <header>
-        <h1 className="text-2xl font-bold text-ink-900">Paid for a repair?</h1>
-        <p className="text-sm text-ink-500 mt-1">A few quick questions and we&apos;ll pay you back.</p>
-      </header>
+    <div className="p-4 pt-2 space-y-4">
+      <FlowHeader title="Paid for a repair?" sub="A few quick questions and we'll pay you back." />
 
       {vehicles.length === 0 ? (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex gap-3">

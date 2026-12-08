@@ -1,3 +1,4 @@
+import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ArrowLeft, Truck, Gauge, ChevronRight, ClipboardCheck } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -188,32 +189,20 @@ export default async function DriverChecklistPage({
   }
 
   return (
-    <div className="p-4 pt-6 space-y-5">
-      <BackLink />
-
-      <header>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1 border border-orange-100 mb-2">
-          <ClipboardCheck className="h-3.5 w-3.5 text-orange-600" />
-          <span className="text-xs text-orange-700 font-semibold">
-            Vehicle checklist
-          </span>
-        </div>
-        <h1 className="text-2xl font-bold text-ink-900">
-          {selected.make} {selected.model}
-        </h1>
-        <div className="mt-2 flex items-center gap-3">
-          <PlateBadge plate={selected.plate_number} country={selected.plate_country} size="sm" />
-          <span className="inline-flex items-center gap-1 text-xs text-ink-500 font-plate">
-            <Gauge className="h-3.5 w-3.5" />
-            {selected.current_odometer_km.toLocaleString()} km
-          </span>
-        </div>
-        {vehicles.length > 1 && (
-          <Link href="/checklist" className="inline-block mt-2 text-xs font-bold text-orange-600">
-            Switch vehicle
-          </Link>
-        )}
-      </header>
+    <div className="p-4 pt-2 space-y-4">
+      <FlowHeader
+        title="Vehicle checklist"
+        sub={
+          <>
+            {selected.make} {selected.model}
+            {vehicles.length > 1 && (
+              <Link href="/checklist" className="ml-2 font-bold text-orange-600">Change</Link>
+            )}
+          </>
+        }
+        plate={selected.plate_number}
+        country={selected.plate_country}
+      />
 
       <VehicleChecklist
         vehicleId={selected.id}

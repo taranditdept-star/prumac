@@ -1,3 +1,4 @@
+import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ArrowLeft, AlertCircle, AlertOctagon } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -70,29 +71,13 @@ export default async function DriverNewAccidentPage() {
   }
 
   return (
-    <div className="p-4 pt-6 space-y-5">
-      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900">
-        <ArrowLeft className="h-4 w-4" /> Home
-      </Link>
-
-      <header className="flex items-center gap-3">
-        <div className="h-11 w-11 rounded-2xl bg-rose-50 flex items-center justify-center shrink-0">
-          <AlertOctagon className="h-6 w-6 text-rose-500" />
-        </div>
-        <h1 className="text-2xl font-bold text-ink-900 leading-tight">Report an accident</h1>
-      </header>
-
-      <div className="rounded-2xl bg-white border border-ink-200/70 p-4 flex items-center gap-3">
-        <PlateBadge plate={vehicle.plate_number} country={vehicle.plate_country} />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold text-ink-900">
-            {vehicle.make} {vehicle.model}
-          </p>
-          <p className="text-xs text-ink-500 font-plate">
-            {vehicle.current_odometer_km.toLocaleString()} km
-          </p>
-        </div>
-      </div>
+    <div className="p-4 pt-2 space-y-4">
+      <FlowHeader
+        title="Report an accident"
+        sub={`${vehicle.make} ${vehicle.model}`}
+        plate={vehicle.plate_number}
+        country={vehicle.plate_country}
+      />
 
       <AccidentReportForm vehicle={vehicle} activeTripId={activeTrip?.id ?? null} />
     </div>

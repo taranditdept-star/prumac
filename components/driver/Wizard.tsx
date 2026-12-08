@@ -97,7 +97,7 @@ export function StickySubmit({
       hidden={hidden}
       onClick={onClick}
       disabled={disabled}
-      className={`sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 w-full min-h-14 rounded-2xl ${bg} active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg disabled:opacity-50`}
+      className={`w-full min-h-14 rounded-2xl ${bg} active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg disabled:opacity-50`}
     >
       {icon}
       {children}

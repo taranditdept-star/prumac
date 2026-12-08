@@ -1,3 +1,4 @@
+import { FlowHeader } from "@/components/driver/FlowHeader";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
@@ -24,16 +25,8 @@ export default async function DriverScorecardPage() {
   }
 
   return (
-    <div className="px-4 py-5 space-y-5">
-      <Link href="/home" className="inline-flex items-center gap-1.5 text-sm text-ink-500">
-        <ArrowLeft className="h-4 w-4" />
-        Home
-      </Link>
-
-      <div>
-        <h1 className="text-xl font-bold text-ink-900">My scorecard</h1>
-        <p className="text-sm text-ink-500 mt-0.5">Your safety &amp; performance rating</p>
-      </div>
+    <div className="p-4 pt-2 space-y-4">
+      <FlowHeader title="My score" />
 
       {score ? (
         <DriverScorecard score={score} />
