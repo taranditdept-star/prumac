@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MessageCircle, Loader2 } from "lucide-react";
+import { postTripCard } from "@/actions/chat";
 
 /**
  * One tap to post this trip to the WhatsApp mileage group.
@@ -80,12 +81,20 @@ function getLocation(): Promise<{ lat: number; lng: number } | null> {
   });
 }
 
-export function ShareToWhatsApp({ trip }: { trip: ShareTrip }) {
+/** Run a promise but never wait more than `ms` for it (patchy data). */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+}
+
+export function ShareToWhatsApp({ trip, tripId }: { trip: ShareTrip; tripId?: string }) {
   const [busy, setBusy] = useState(false);
 
   async function share() {
     setBusy(true);
-    const loc = await getLocation();
+    // Also drop a trip card into the driver's fleet chat channel. Done in
+    // parallel with the GPS fix, and awaited (briefly) because leaving for
+    // WhatsApp can kill an in-flight request. One card per trip + direction.
+    const [loc] = await Promise.all([getLocation(), tripId ? withTimeout(postTripCard(tripId), 6000) : null]);
     const text = buildLogBookText(trip, loc);
     setBusy(false);
     // wa.me opens the WhatsApp app on the phone; the driver picks the mileage

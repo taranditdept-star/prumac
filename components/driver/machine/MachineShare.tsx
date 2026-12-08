@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { MessageCircle, Loader2 } from "lucide-react";
+import { postMachineDayCard } from "@/actions/chat";
+import { withTimeout } from "@/components/driver/ShareToWhatsApp";
 import {
   summarise, usesMoves, unitShort, fmtReading, money, lastReading, hoursBetween,
   TRIP_TYPE_LABEL, STOP_REASON_LABEL, MACHINE_LABEL,
@@ -117,7 +119,8 @@ export function MachineShareButton({ share }: { share: ShareMachine }) {
   const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
-    const loc = await getLocation();
+    // Post a card into the driver's fleet chat channel too (see ShareToWhatsApp).
+    const [loc] = await Promise.all([getLocation(), share.day.id ? withTimeout(postMachineDayCard(share.day.id), 6000) : null]);
     setBusy(false);
     openWhatsApp(buildMachineDayText(share, loc));
   }

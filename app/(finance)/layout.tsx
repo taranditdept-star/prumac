@@ -27,7 +27,7 @@ export default async function FinanceLayout({ children }: { children: React.Reac
           <main className="flex-1">{children}</main>
         </div>
         <ManagerAlerting />
-        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} />
+        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} isManager={profile.role === "fleet_manager" || profile.role === "admin"} />
       </div>
     </MobileNavProvider>
   );

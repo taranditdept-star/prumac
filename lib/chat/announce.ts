@@ -36,7 +36,7 @@ export async function postToTeamGroup(
     await sendPushToProfiles((members ?? []).map((m) => m.profile_id), {
       title: opts?.pushTitle ?? team.title ?? "Team chat",
       body: opts?.pushBody ?? "Chitsano AI posted an update",
-      url: "/home",
+      url: `/chat/open?c=${team.id}`,
       tag: `chat-${team.id}`,
       kind: "chat",
     });

@@ -73,7 +73,7 @@ export async function GET(request: Request) {
   await sendPushToProfiles((members ?? []).map((m) => m.profile_id), {
     title: team.title ?? "Team chat",
     body: "Chitsano AI posted the morning briefing",
-    url: "/home",
+    url: `/chat/open?c=${team.id}`,
     tag: `chat-${team.id}`,
     kind: "chat",
   });

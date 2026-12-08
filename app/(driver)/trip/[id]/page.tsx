@@ -114,7 +114,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
               Trip ended{distance != null ? ` · ${formatKm(distance)} km` : ""}. Post it to the group:
             </p>
           )}
-          <ShareToWhatsApp trip={share} />
+          <ShareToWhatsApp trip={share} tripId={trip.id} />
         </div>
       )}
 

@@ -35,7 +35,7 @@ export default async function OpsLayout({ children }: { children: React.ReactNod
           <main className="flex-1 pb-24 md:pb-0">{children}</main>
         </div>
         <ManagerAlerting />
-        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} />
+        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} isManager={profile.role === "fleet_manager" || profile.role === "admin"} />
       </div>
     </MobileNavProvider>
   );

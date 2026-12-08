@@ -99,7 +99,7 @@ export default async function DriverLayout({ children }: { children: React.React
           {children}
         </main>
         <DriverBottomTabs activeTripId={activeTripId} />
-        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} offsetClass="bottom-24" />
+        <ChatWidget currentProfileId={profile.id} currentName={profile.full_name ?? "You"} isManager={profile.role === "fleet_manager" || profile.role === "admin"} offsetClass="bottom-24" />
         {/* Drivers were never asked to allow notifications — this prompt only
             existed in the ops layout, which is why 0 of 33 drivers could be
             reached by push. Without it the office has no way to pull a driver
