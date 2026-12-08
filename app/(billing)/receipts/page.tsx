@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import { Receipt, TrendingDown, AlertTriangle, Clock } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export default async function ReceiptsPage() {
   }
   const customers = [...byCustomer.values()].sort((a, b) => b.outstanding - a.outstanding);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHarare();
   const totalOutstanding = customers.reduce((t, c) => t + c.outstanding, 0);
   const overdueValue = (open ?? [])
     .filter((i) => i.due_at && i.due_at < today)

@@ -145,8 +145,9 @@ export function RepairClaimForm({ vehicles, subsidiaries }: Props) {
           />
           <input type="hidden" name="currency" value={currency} />
           <div className="grid grid-cols-3 gap-2">
-            {["USD", "ZWL", "ZAR"].map((c) => (
-              <button key={c} type="button" onClick={() => setCurrency(c)} className={chip(currency === c)}>{c}</button>
+            {/* ZWG is the ZiG, which replaced the old Zimbabwe dollar (ZWL) in 2024. */}
+            {["USD", "ZWG", "ZAR"].map((c) => (
+              <button key={c} type="button" onClick={() => setCurrency(c)} className={chip(currency === c)}>{c === "ZWG" ? "ZiG" : c}</button>
             ))}
           </div>
         </div>
@@ -184,7 +185,7 @@ export function RepairClaimForm({ vehicles, subsidiaries }: Props) {
           />
           <Row label="Company" value={subName} onClick={() => go(1)} />
           <Row label="Fixed" value={desc.trim() || "—"} onClick={() => go(2, "rep-desc")} />
-          <Row label="Cost" value={amountOk ? `${currency} ${Number(amount).toFixed(2)}` : "—"} onClick={() => go(3, "rep-amount")} />
+          <Row label="Cost" value={amountOk ? `${currency === "ZWG" ? "ZiG" : currency} ${Number(amount).toFixed(2)}` : "—"} onClick={() => go(3, "rep-amount")} />
           <Row label="Receipt" value={receipt ? "Added" : "None"} onClick={() => go(4)} />
         </Summary>
         <label className={`${card} flex items-center justify-between gap-3`}>

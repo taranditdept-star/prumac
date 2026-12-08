@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import { DollarSign } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +45,7 @@ export default async function RatesPage() {
   await requireRole("admin");
   const supabase = await createClient();
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayHarare();
 
   const { data: rates } = await supabase
     .schema("app")

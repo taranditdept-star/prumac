@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -130,7 +131,7 @@ export function ServiceRecordForm({ vehicles, subsidiaries }: ServiceRecordFormP
             <Input
               type="date"
               name="performed_at"
-              defaultValue={new Date().toISOString().slice(0, 10)}
+              defaultValue={todayHarare()}
               className={inputCls + " font-plate"}
               required
             />

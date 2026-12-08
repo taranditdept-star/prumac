@@ -35,8 +35,15 @@ type Props =
       handoverId: string;
     });
 
+/** "TENDAI MIKE MEDA" → "Tendai Mike Meda". Names typed in capitals shout. */
+function tidyName(name: string | null): string {
+  if (!name) return "Driver";
+  if (name !== name.toUpperCase()) return name;
+  return name.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
 export function HandoverChecklist(props: Props) {
-  const { templateId, templateName, items, currentOdometer, mode } = props;
+  const { templateId, items, currentOdometer, mode } = props;
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [odometer, setOdometer] = useState(String(currentOdometer));
@@ -65,7 +72,7 @@ export function HandoverChecklist(props: Props) {
     const t = q.trim().toLowerCase();
     return t ? drivers.filter((d) => (d.full_name ?? "").toLowerCase().includes(t)) : drivers;
   }, [q, drivers]);
-  const toName = drivers.find((d) => d.id === toDriver)?.full_name ?? "Driver";
+  const toName = tidyName(drivers.find((d) => d.id === toDriver)?.full_name ?? null);
 
   const counts = useMemo(() => {
     const c = { pass: 0, attention: 0, fail: 0, open: 0 };
@@ -139,10 +146,12 @@ export function HandoverChecklist(props: Props) {
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name" className={`${field} pl-11`} />
             </div>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          {/* The list scrolls inside its own box, so the screen itself stays put
+              and the search field never leaves the top. */}
+          <div className="grid grid-cols-2 gap-2 max-h-[calc(100dvh-21rem)] overflow-y-auto overscroll-contain rounded-2xl p-0.5 -m-0.5">
             {shown.map((d) => (
               <button key={d.id} type="button" onClick={() => { setToDriver(d.id); go(ODO); }} className={chip(toDriver === d.id)}>
-                {d.full_name ?? "Driver"}
+                {tidyName(d.full_name)}
               </button>
             ))}
           </div>
@@ -210,7 +219,7 @@ export function HandoverChecklist(props: Props) {
         <Question hint="Tap anything to change it.">All good?</Question>
         <Summary>
           {hasWho && <Row label="Handing to" value={toDriver ? toName : "Tap to choose"} onClick={() => go(0)} />}
-          <Row label="Odometer" value={`${odometer || "—"} km`} onClick={() => go(ODO)} />
+          <Row label="Odometer" value={odometer.trim() && Number.isFinite(Number(odometer)) ? `${Number(odometer).toLocaleString("en-GB")} km` : "—"} onClick={() => go(ODO)} />
           <Row
             label="Checks"
             value={`${counts.pass} pass${counts.attention ? ` · ${counts.attention} attention` : ""}${counts.fail ? ` · ${counts.fail} fail` : ""}${counts.open ? ` · ${counts.open} not checked` : ""}`}
@@ -224,7 +233,6 @@ export function HandoverChecklist(props: Props) {
           <Row label="Notes" value={notes.trim() || "None"} onClick={() => go(NOTES)} />
         </Summary>
         {counts.open > 0 && <p className="text-sm text-ink-500 px-1">Checks you skipped count as Pass.</p>}
-        <p className="text-center text-xs text-ink-400">{templateName}</p>
       </Step>
 
       <StickySubmit

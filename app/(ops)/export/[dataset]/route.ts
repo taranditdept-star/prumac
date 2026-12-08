@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import { NextResponse, type NextRequest } from "next/server";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createClient } from "@/lib/supabase/server";
@@ -33,7 +34,7 @@ export async function GET(
   const { rows, error, subtitle } = await dataset.fetch(supabase, params);
   if (error) return NextResponse.json({ error }, { status: 500 });
 
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = todayHarare();
   const base = `prumac-${dataset.key}-${stamp}`;
   const send = (body: Uint8Array | string, type: string, ext: string) =>
     new NextResponse(body as BodyInit, {

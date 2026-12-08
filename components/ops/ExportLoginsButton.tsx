@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Download, Loader2, KeyRound, TriangleAlert } from "lucide-react";
@@ -17,7 +18,7 @@ export function ExportLoginsButton() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `prumac-driver-logins-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.download = `prumac-driver-logins-${todayHarare()}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();

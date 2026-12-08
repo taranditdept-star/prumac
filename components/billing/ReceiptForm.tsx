@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ export function ReceiptForm({ customers }: { customers: CustomerOption[] }) {
   const [isPending, startTransition] = useTransition();
   const [subsidiaryId, setSubsidiaryId] = useState("");
   const [amount, setAmount] = useState("");
-  const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paidAt, setPaidAt] = useState(() => todayHarare());
 
   const customer = customers.find((c) => c.id === subsidiaryId);
 

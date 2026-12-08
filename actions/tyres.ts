@@ -1,5 +1,6 @@
 "use server";
 
+import { todayHarare } from "@/lib/utils/today";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +56,7 @@ export async function createTyre(formData: FormData): Promise<ActionResult<{ id:
       position: parsed.data.position,
       odometer_km: parsed.data.fitted_odometer_km ?? null,
       tread_depth_mm: parsed.data.tread_depth_mm ?? null,
-      occurred_at: parsed.data.fitted_at ?? new Date().toISOString().slice(0, 10),
+      occurred_at: parsed.data.fitted_at ?? todayHarare(),
       created_by: profile.id,
     });
   }
@@ -74,7 +75,7 @@ export async function recordTyreEvent(formData: FormData): Promise<ActionResult>
     position: s(formData, "position"),
     odometer_km: s(formData, "odometer_km"),
     tread_depth_mm: s(formData, "tread_depth_mm"),
-    occurred_at: formData.get("occurred_at") || new Date().toISOString().slice(0, 10),
+    occurred_at: formData.get("occurred_at") || todayHarare(),
     notes: s(formData, "notes"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };

@@ -1,5 +1,6 @@
 "use server";
 
+import { todayHarare } from "@/lib/utils/today";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export async function issueInvoice(invoiceId: string): Promise<ActionResult> {
     .from("invoices")
     .update({
       status: "issued",
-      issued_at: new Date().toISOString().split("T")[0],
+      issued_at: todayHarare(),
       due_at: due.toISOString().split("T")[0],
       issued_by: profile.id,
     })

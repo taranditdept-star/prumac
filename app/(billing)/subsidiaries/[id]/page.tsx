@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -54,7 +55,7 @@ export default async function SubsidiaryDetailPage({ params }: { params: Promise
   await requireRole("admin");
   const supabase = await createClient();
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHarare();
   const last90 = new Date(); last90.setDate(last90.getDate() - 90);
   const last90Iso = last90.toISOString().slice(0, 10);
 

@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth/session";
@@ -89,7 +90,7 @@ export async function GET(request: Request) {
     rows,
   );
 
-  const filename = `prumac-trips-${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = `prumac-trips-${todayHarare()}.csv`;
   return new NextResponse(body, {
     status: 200,
     headers: {

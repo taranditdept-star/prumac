@@ -1,5 +1,6 @@
 "use server";
 
+import { todayHarare } from "@/lib/utils/today";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -136,7 +137,7 @@ export async function decommissionVehicle(
     .from("vehicles")
     .update({
       status: "decommissioned",
-      decommissioned_at: new Date().toISOString().split("T")[0],
+      decommissioned_at: todayHarare(),
       decommission_reason: reason,
     })
     .eq("id", vehicleId);

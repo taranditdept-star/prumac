@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import { NextResponse, type NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
 import * as XLSX from "xlsx";
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
   XLSX.utils.book_append_sheet(wb, ws, "Driver logins");
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHarare();
   const filename = `prumac-driver-logins-${today}.xlsx`;
   return new NextResponse(new Uint8Array(buf), {
     status: 200,

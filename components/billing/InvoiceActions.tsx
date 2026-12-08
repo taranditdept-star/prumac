@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -162,7 +163,7 @@ export function InvoiceActions({
             <Input
               name="paid_at"
               type="date"
-              defaultValue={new Date().toISOString().slice(0, 10)}
+              defaultValue={todayHarare()}
               required
               className="mt-1 font-plate"
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -37,7 +38,7 @@ export function RateForm({ rate, vehicles, subsidiaries, onDone }: RateFormProps
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const isEdit = !!rate;
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayHarare();
   const [mode, setMode] = useState<string>(rate?.mode ?? "per_km");
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

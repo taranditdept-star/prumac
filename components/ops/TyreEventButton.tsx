@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -38,7 +39,7 @@ export function TyreEventButton({
     });
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHarare();
 
   return (
     <>

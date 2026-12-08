@@ -1,5 +1,6 @@
 "use client";
 
+import { todayHarare } from "@/lib/utils/today";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,7 +13,7 @@ export function LeaveRequestForm() {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHarare();
   const [step, setStep] = useState(0);
   const [type, setType] = useState<string>("annual");
   const [from, setFrom] = useState(today);

@@ -53,7 +53,7 @@ export function parseFuelReceipt(text: string): FuelReceiptFields {
     t.match(/(\d{1,3}(?:[.,]\d{1,2}))\s*(?:l(?:it(?:re|er)s?)?|lt|ltr)\b/i);
   if (m) out.litres = clean(m[1]);
 
-  m = t.match(/(?:grand\s*total|total\s*(?:due|amount|paid)?|amount\s*(?:due|paid)?)\D{0,8}(?:USD|US\$|\$|R|ZWL)?\s*(\d{1,4}(?:[.,]\d{2}))/i);
+  m = t.match(/(?:grand\s*total|total\s*(?:due|amount|paid)?|amount\s*(?:due|paid)?)\D{0,8}(?:USD|US\$|\$|R|ZWL|ZWG|ZiG)?\s*(\d{1,4}(?:[.,]\d{2}))/i);
   if (m) out.total = clean(m[1]);
 
   m = t.match(/(?:price|rate|unit|@)\D{0,6}(\d{1,2}[.,]\d{2,4})/i);

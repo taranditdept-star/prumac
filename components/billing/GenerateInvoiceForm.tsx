@@ -17,11 +17,14 @@ interface GenerateInvoiceFormProps {
   subsidiaries: SubsidiaryOpt[];
 }
 
+// Built with Date.UTC on purpose: a LOCAL midnight converted to an ISO string
+// lands on the previous day in Zimbabwe (UTC+2), so "1 December" came out as
+// "30 November".
 function firstOfMonth(d: Date): string {
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split("T")[0];
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)).toISOString().split("T")[0];
 }
 function firstOfNextMonth(d: Date): string {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 1).toISOString().split("T")[0];
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth() + 1, 1)).toISOString().split("T")[0];
 }
 
 export function GenerateInvoiceForm({ subsidiaries }: GenerateInvoiceFormProps) {

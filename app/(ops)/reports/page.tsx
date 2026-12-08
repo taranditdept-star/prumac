@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import Link from "next/link";
 import {
   BarChart3, DollarSign, Activity, Truck, Award, AlertCircle,
@@ -81,7 +82,7 @@ export default async function ReportsPage() {
   const last30 = new Date();
   last30.setDate(last30.getDate() - 30);
   const periodStart = last30.toISOString().slice(0, 10);
-  const periodEnd = new Date().toISOString().slice(0, 10);
+  const periodEnd = todayHarare();
 
   const [revRes, kpiRes, vehRes, drvRes, subRes, fleetRes] = await Promise.all([
     supabase.schema("app").rpc("fn_monthly_revenue", { p_months: 12 }),

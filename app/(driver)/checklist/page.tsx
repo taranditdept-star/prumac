@@ -47,7 +47,7 @@ interface AssignedVehicle {
 export default async function DriverChecklistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vehicle?: string }>;
+  searchParams: Promise<{ vehicle?: string; pick?: string }>;
 }) {
   const sp = await searchParams;
   const profile = await requireAuth();
@@ -94,31 +94,25 @@ export default async function DriverChecklistPage({
     );
   }
 
-  // Resolve which vehicle to inspect: explicit choice, or the only one.
+  // Resolve which vehicle to inspect: an explicit choice, else the driver's own
+  // vehicle. Asking "which vehicle?" every morning of a driver who has one
+  // assigned is a wasted tap — they can still switch with "Change" (?pick=1).
+  const own = (assignments ?? []).map((a) => a.vehicles).filter((v): v is AssignedVehicle => v != null);
   const selected =
     vehicles.find((v) => v.id === sp.vehicle) ??
-    (vehicles.length === 1 ? vehicles[0] : null);
+    (sp.pick ? null : own.length === 1 ? own[0] : vehicles.length === 1 ? vehicles[0] : null);
 
   // Picker — more than one vehicle and none chosen yet
   if (!selected) {
     return (
-      <div className="p-4 pt-6 space-y-5">
-        <BackLink />
-        <header>
-          <p className="text-xs text-ink-400 font-semibold">
-            Vehicle checklist
-          </p>
-          <h1 className="text-2xl font-bold text-ink-900 mt-1">Pick a vehicle</h1>
-          <p className="text-sm text-ink-500 mt-1">
-            {vehicles.length} vehicles available to you — choose the one you are driving today.
-          </p>
-        </header>
+      <div className="p-4 pt-2 space-y-4">
+        <FlowHeader title="Which vehicle?" sub="Tap the one you are driving today" />
         <div className="space-y-2">
           {vehicles.map((v) => (
             <Link prefetch={false}
               key={v.id}
               href={`/checklist?vehicle=${v.id}`}
-              className="flex items-center gap-3 p-4 rounded-2xl bg-white border border-ink-200/70 hover:border-orange-200 active:scale-[0.99] transition-all"
+              className="flex items-center gap-3 p-3 rounded-2xl bg-white border border-ink-200/70 hover:border-orange-200 active:scale-[0.99] transition-all"
             >
               <div className="h-11 w-11 rounded-xl bg-orange-50 ring-1 ring-orange-100 flex items-center justify-center shrink-0">
                 <Truck className="h-5 w-5 text-orange-600" />
@@ -196,7 +190,7 @@ export default async function DriverChecklistPage({
           <>
             {selected.make} {selected.model}
             {vehicles.length > 1 && (
-              <Link href="/checklist" className="ml-2 font-bold text-orange-600">Change</Link>
+              <Link href="/checklist?pick=1" className="ml-2 font-bold text-orange-600">Change</Link>
             )}
           </>
         }

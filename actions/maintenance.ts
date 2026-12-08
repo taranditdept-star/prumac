@@ -1,5 +1,6 @@
 "use server";
 
+import { todayHarare } from "@/lib/utils/today";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -118,7 +119,7 @@ export async function completePmPlan(formData: FormData): Promise<ActionResult> 
     .schema("app")
     .from("pm_plans")
     .update({
-      last_done_at: new Date().toISOString().slice(0, 10),
+      last_done_at: todayHarare(),
       ...(odometer ? { last_done_km: Number(odometer) } : {}),
     })
     .eq("id", planId);

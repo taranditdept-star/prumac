@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import Link from "next/link";
 import { Building, ArrowUpRight, MapPin, Globe } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
@@ -26,7 +27,7 @@ export default async function SubsidiariesPage() {
   const last90 = new Date();
   last90.setDate(last90.getDate() - 90);
   const periodStart = last90.toISOString().slice(0, 10);
-  const periodEnd = new Date().toISOString().slice(0, 10);
+  const periodEnd = todayHarare();
 
   const { data } = await supabase
     .schema("app")

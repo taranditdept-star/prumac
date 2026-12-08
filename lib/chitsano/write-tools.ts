@@ -1,3 +1,4 @@
+import { todayHarare } from "@/lib/utils/today";
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
 import type { WriteTool } from "./tools";
@@ -188,7 +189,7 @@ const recordReceiptTool: WriteTool = {
         `Record ${money(amount)} received from ${sub.name}. It settles ` +
         plan.map((p) => `${p.invoice_number} (${money(p.amount)})`).join(", ") +
         (unapplied > 0 ? `, leaving ${money(unapplied)} unapplied — check that against the deposit slip.` : "."),
-      params: { customer: sub.name, plan, paid_at: str(input.paid_at) || new Date().toISOString().slice(0, 10), method: str(input.method) || null },
+      params: { customer: sub.name, plan, paid_at: str(input.paid_at) || todayHarare(), method: str(input.method) || null },
     };
   },
   async execute(params, ctx) {
