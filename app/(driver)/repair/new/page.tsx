@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { RepairClaimForm, type RepairVehicle } from "@/components/driver/RepairClaimForm";
 
@@ -10,12 +11,7 @@ export default async function NewRepairClaimPage() {
   const profile = await requireAuth();
   const supabase = await createClient();
 
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
 
   const [{ data: assignments }, { data: subs }] = await Promise.all([
     supabase

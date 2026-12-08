@@ -26,10 +26,10 @@ interface FaultReportFormProps {
 }
 
 const SEVERITIES = [
-  { value: "low", label: "Low", desc: "Cosmetic / minor inconvenience", color: "sky" },
-  { value: "medium", label: "Medium", desc: "Functional but degraded", color: "amber" },
-  { value: "high", label: "High", desc: "Needs urgent attention", color: "orange" },
-  { value: "critical", label: "Critical", desc: "Unsafe to drive", color: "rose" },
+  { value: "low", label: "Low", desc: "Small thing — it can wait", color: "sky" },
+  { value: "medium", label: "Medium", desc: "Still works, but not right", color: "amber" },
+  { value: "high", label: "High", desc: "Needs fixing soon", color: "orange" },
+  { value: "critical", label: "Critical", desc: "Not safe to drive", color: "rose" },
 ] as const;
 
 export function FaultReportForm({ vehicle, activeTripId }: FaultReportFormProps) {

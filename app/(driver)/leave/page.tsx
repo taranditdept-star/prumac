@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { LeaveStatusBadge } from "@/components/primitives/RatingBadge";
 import { LeaveRequestForm, CancelLeaveButton } from "@/components/driver/LeaveRequestForm";
@@ -19,12 +20,7 @@ export default async function DriverLeavePage() {
   const profile = await requireAuth();
   const supabase = await createClient();
 
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
 
   let leave: DriverLeaveRow[] = [];
   if (driver) {

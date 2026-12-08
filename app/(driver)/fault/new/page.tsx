@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { FaultReportForm } from "@/components/driver/FaultReportForm";
@@ -12,12 +13,7 @@ export default async function DriverNewFaultPage() {
   const profile = await requireAuth();
   const supabase = await createClient();
 
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
 
   if (!driver) {
     return (

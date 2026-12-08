@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, AlertCircle, ClipboardCheck, ChevronRight } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { StartTripPicker, type AssignedVehicle } from "@/components/driver/StartTripPicker";
 
@@ -10,12 +11,7 @@ export default async function DriverStartTripPage() {
   const profile = await requireAuth();
   const supabase = await createClient();
 
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
 
   if (!driver) {
     return (
@@ -29,6 +25,20 @@ export default async function DriverStartTripPage() {
       </div>
     );
   }
+
+  // Was a daily checklist done today (Harare time)? Only nag if not.
+  const harareMidnight = new Date(
+    new Date().toLocaleString("en-CA", { timeZone: "Africa/Harare" }).slice(0, 10) + "T00:00:00+02:00",
+  ).toISOString();
+  // Promise.resolve() starts the request now, alongside the queries below.
+  const checklistPromise = Promise.resolve(
+    supabase
+    .schema("app")
+    .from("inspections")
+    .select("id", { count: "exact", head: true })
+    .eq("driver_id", driver.id)
+    .gte("created_at", harareMidnight),
+  );
 
   // Fetch assigned vehicles + POOL vehicles (anyone can drive) + subsidiaries + terms
   const [{ data: assignments }, { data: poolVehicles }, { data: subs }, { data: agreement }, { data: onTrip }] = await Promise.all([
@@ -65,17 +75,7 @@ export default async function DriverStartTripPage() {
     supabase.schema("app").rpc("fn_vehicles_on_trip"),
   ]);
 
-  // Was a daily checklist done today (Harare time)? Only nag if not.
-  const harareMidnight = new Date(
-    new Date().toLocaleString("en-CA", { timeZone: "Africa/Harare" }).slice(0, 10) + "T00:00:00+02:00",
-  ).toISOString();
-  const { count: checklistsToday } = await supabase
-    .schema("app")
-    .from("inspections")
-    .select("id", { count: "exact", head: true })
-    .eq("driver_id", driver.id)
-    .gte("created_at", harareMidnight);
-  const checklistDone = (checklistsToday ?? 0) > 0;
+
 
   // A pool vehicle is for anyone — but only one person at a time. Marking the
   // busy ones here means the driver sees that before filling in the form,
@@ -94,13 +94,15 @@ export default async function DriverStartTripPage() {
 
   // Prefill from the newest reading: the vehicle's odometer or the last ended
   // trip, whichever is higher (fn_vehicle_last_reading, migration 0080).
-  const vehicles = await Promise.all(
+  const vehiclesPromise = Promise.all(
     merged.map(async (v) => {
       const { data } = await supabase.schema("app").rpc("fn_vehicle_last_reading", { p_vehicle_id: v.id });
       const n = Number(data ?? v.current_odometer_km);
       return { ...v, current_odometer_km: Number.isFinite(n) ? n : Number(v.current_odometer_km) || 0 };
     }),
   );
+  const [vehicles, { count: checklistsToday }] = await Promise.all([vehiclesPromise, checklistPromise]);
+  const checklistDone = (checklistsToday ?? 0) > 0;
 
   return (
     <div className="px-4 pt-3 pb-4 space-y-3">

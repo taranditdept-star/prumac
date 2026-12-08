@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { DriverScorecard } from "@/components/ops/DriverScorecard";
 import type { DriverScorecard as Scorecard } from "@/types/domain";
@@ -11,12 +12,7 @@ export default async function DriverScorecardPage() {
   const profile = await requireAuth();
   const supabase = await createClient();
 
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
 
   let score: Scorecard | null = null;
   if (driver) {

@@ -6,6 +6,7 @@ import {
   Activity, MapPin, Clock, CalendarDays, Award, Wrench, ArrowLeftRight,
 } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
@@ -70,31 +71,17 @@ export default async function DriverHomePage() {
   let assignment: AssignmentInfo | null = null;
   let assignedCount = 0;
   let recent: RecentTrip[] = [];
-  let stats = { trips: 0, totalKm: 0 };
   let pendingTakeovers = 0;
 
-  // The driver row and the incoming-handover list are independent, so fetch
-  // them in one parallel wave (one round-trip instead of two). This is the
-  // driver's landing page, so the saved round-trip is felt on every login.
-  const [{ data: driver }, { data: handovers }] = await Promise.all([
-    supabase
-      .schema("app")
-      .from("drivers")
-      .select("id")
-      .eq("profile_id", profile.id)
-      .maybeSingle<{ id: string }>(),
-    supabase.schema("app").rpc("fn_my_handovers"),
-  ]);
-
-  // Incoming handovers awaiting this driver's confirmation
-  if (Array.isArray(handovers)) {
-    pendingTakeovers = handovers.filter(
-      (h: { direction: string; status: string }) => h.direction === "incoming" && h.status === "pending",
-    ).length;
-  }
+  // The layout already loaded the driver row; getMyDriver() shares that one
+  // query. Everything else goes out in a single parallel wave.
+  const driver = await getMyDriver(profile.id);
+  // Promise.resolve() starts the request now; a bare query builder would wait
+  // until it is awaited, after the wave below.
+  const handoversPromise = Promise.resolve(supabase.schema("app").rpc("fn_my_handovers"));
 
   if (driver) {
-    const [{ data: trip }, { data: a }, { data: r }, { data: allTrips }] = await Promise.all([
+    const [{ data: trip }, { data: a }, { data: r }] = await Promise.all([
       supabase
         .schema("app")
         .from("trips")
@@ -121,27 +108,19 @@ export default async function DriverHomePage() {
         .order("completed_at", { ascending: false })
         .limit(3)
         .returns<RecentTrip[]>(),
-      supabase
-        .schema("app")
-        .from("trips")
-        .select("status, start_odometer_km, end_odometer_km")
-        .eq("driver_id", driver.id)
-        .eq("status", "completed")
-        .returns<{ status: string; start_odometer_km: number | null; end_odometer_km: number | null }[]>(),
     ]);
     activeTrip = trip;
     assignment = a && a.length > 0 ? a[0] : null;
     assignedCount = a?.length ?? 0;
     recent = r ?? [];
+  }
 
-    if (allTrips) {
-      stats.trips = allTrips.length;
-      stats.totalKm = allTrips.reduce(
-        (sum, t) =>
-          sum + Math.max(0, (t.end_odometer_km ?? 0) - (t.start_odometer_km ?? 0)),
-        0,
-      );
-    }
+  // Incoming handovers awaiting this driver's confirmation
+  const { data: handovers } = await handoversPromise;
+  if (Array.isArray(handovers)) {
+    pendingTakeovers = handovers.filter(
+      (h: { direction: string; status: string }) => h.direction === "incoming" && h.status === "pending",
+    ).length;
   }
 
   return (
@@ -262,7 +241,7 @@ function ActiveTripHero({ trip, t }: { trip: ActiveTrip; t: T }) {
     <div className="rounded-[28px] bg-white border border-ink-200/70 p-5 shadow-[0_8px_30px_-12px_rgba(15,23,42,0.15)]">
       <div className="flex items-center justify-between">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> On a trip · {duration(trip.started_at)}
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> {trip.status === "paused" ? "Trip paused" : trip.status === "ended" ? "Trip ended" : "On a trip"} · {duration(trip.started_at)}
         </span>
         {v && <PlateBadge plate={v.plate_number} country={v.plate_country} size="sm" />}
       </div>
@@ -274,7 +253,7 @@ function ActiveTripHero({ trip, t }: { trip: ActiveTrip; t: T }) {
         href={`/trip/${trip.id}`}
         className="mt-4 flex items-center justify-center gap-2 h-16 rounded-2xl bg-rose-600 text-white text-lg font-bold active:scale-[0.98] transition-transform shadow-lg shadow-rose-600/25"
       >
-        {t("endTrip")}
+        {trip.status === "ended" ? "Open trip" : t("endTrip")}
       </Link>
     </div>
   );

@@ -25,10 +25,10 @@ interface AccidentReportFormProps {
 }
 
 const SEVERITIES = [
-  { value: "minor", label: "Minor", desc: "Scrape · no injuries", color: "sky" },
-  { value: "moderate", label: "Moderate", desc: "Damaged but driveable", color: "amber" },
-  { value: "severe", label: "Severe", desc: "Major damage · hospitalised", color: "rose" },
-  { value: "fatal", label: "Fatal", desc: "Fatality involved", color: "crimson" },
+  { value: "minor", label: "Minor", desc: "A scrape, nobody hurt", color: "sky" },
+  { value: "moderate", label: "Moderate", desc: "Damaged, but it still drives", color: "amber" },
+  { value: "severe", label: "Severe", desc: "Bad damage or someone in hospital", color: "rose" },
+  { value: "fatal", label: "Fatal", desc: "Someone has died", color: "crimson" },
 ] as const;
 
 type Severity = (typeof SEVERITIES)[number]["value"];

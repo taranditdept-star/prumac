@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Gauge, MapPin, Clock, Building2, ClipboardCheck, ChevronRight } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
 import { PlateBadge } from "@/components/primitives/PlateBadge";
 import { TripStatusBadge } from "@/components/primitives/TripStatusBadge";
@@ -62,12 +63,7 @@ export default async function DriverTripPage({ params }: { params: Promise<{ id:
   if (!trip) notFound();
 
   // Verify this trip belongs to the current driver
-  const { data: driver } = await supabase
-    .schema("app")
-    .from("drivers")
-    .select("id")
-    .eq("profile_id", profile.id)
-    .maybeSingle<{ id: string }>();
+  const driver = await getMyDriver(profile.id);
   if (driver?.id !== trip.driver_id) notFound();
 
   const distance =
