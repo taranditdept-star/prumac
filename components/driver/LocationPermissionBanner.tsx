@@ -42,7 +42,7 @@ export function LocationPermissionBanner() {
       <Bar tone="sky">
         <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
         <p className="text-xs font-medium flex-1">
-          Allow location so head office can track your trip live.
+          Share your location for live tracking.
         </p>
         <Action onClick={enable}>Allow</Action>
       </Bar>
@@ -54,7 +54,7 @@ export function LocationPermissionBanner() {
       <Bar tone="rose">
         <ShieldAlert className="h-4 w-4 shrink-0" />
         <p className="text-xs font-medium flex-1">
-          Location is blocked. Allow it for this site in your browser settings, then tap Retry.
+          Location is off. Turn it on in your browser settings.
         </p>
         <Action onClick={enable}>Retry</Action>
       </Bar>
@@ -103,14 +103,16 @@ function Bar({
   children: React.ReactNode;
 }) {
   const toneClass = {
-    sky: "bg-sky-50 text-sky-800 border-sky-200",
-    emerald: "bg-emerald-50 text-emerald-800 border-emerald-200",
-    amber: "bg-amber-50 text-amber-800 border-amber-200",
-    rose: "bg-rose-50 text-rose-800 border-rose-200",
+    sky: "text-sky-700",
+    emerald: "text-emerald-700",
+    amber: "text-amber-700",
+    rose: "text-rose-700",
   }[tone];
   return (
-    <div className={`flex items-center gap-2.5 px-4 py-2.5 border-b ${toneClass}`}>
-      {children}
+    <div className="px-4 pt-1">
+      <div className={`flex items-center gap-2 rounded-full bg-white border border-ink-200/70 shadow-sm pl-3 pr-1.5 min-h-10 ${toneClass}`}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -120,7 +122,7 @@ function Action({ onClick, children }: { onClick: () => void; children: React.Re
     <button
       type="button"
       onClick={onClick}
-      className="shrink-0 rounded-lg bg-white/70 hover:bg-white px-3 py-1 text-xs font-bold transition-colors"
+      className="shrink-0 rounded-full bg-ink-900 text-white px-3 py-1.5 text-xs font-semibold active:scale-95 transition-transform"
     >
       {children}
     </button>

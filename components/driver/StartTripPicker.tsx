@@ -85,22 +85,22 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
         </div>
       )}
       {multiple && selected && !picking ? (
-        <div className="rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100/40 border border-orange-200 p-3 flex items-center gap-3 animate-in fade-in duration-200">
+        <div className="rounded-2xl bg-white border border-ink-200 px-3 py-2 flex items-center gap-3 animate-in fade-in duration-200">
           <PlateBadge plate={selected.plate_number} country={selected.plate_country} />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-ink-900 truncate">{selected.make} {selected.model}</p>
+            <p className="text-[13px] font-semibold text-ink-900 leading-tight line-clamp-2">{selected.make} {selected.model}</p>
           </div>
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="h-10 px-3 rounded-xl bg-white border border-orange-200 text-sm font-bold text-orange-700 active:scale-95 transition-transform"
+            className="h-9 px-3 rounded-full bg-white border border-ink-200 text-xs font-semibold text-ink-700 active:scale-95 transition-transform"
           >
             Change
           </button>
         </div>
       ) : multiple ? (
         <div>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-ink-400 font-bold mb-2 px-1">
+          <p className="text-xs text-ink-400 font-semibold mb-2 px-1">
             Which vehicle today?
           </p>
           <div className="grid gap-2">

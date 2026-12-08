@@ -327,21 +327,21 @@ export function DriverStartTripForm({
       </div>
 
       {step === 4 && agreement && !rememberedTerms && (
-        <label className="flex items-center gap-3 rounded-xl px-1 py-1 cursor-pointer">
+        <label className="flex items-center gap-3 rounded-2xl bg-white border border-ink-200 px-3 h-12 cursor-pointer">
           <input
             type="checkbox"
             checked={accepted}
             onChange={(e) => setAccepted(e.target.checked)}
             className="h-5 w-5 shrink-0 rounded border-ink-300 accent-orange-500"
           />
-          <span className="text-sm text-ink-600 leading-snug">
+          <span className="text-sm text-ink-700 whitespace-nowrap">
             I accept the{" "}
             <button
               type="button"
               onClick={(e) => { e.preventDefault(); setShowTerms(true); }}
-              className="font-bold text-orange-600 underline underline-offset-2"
+              className="font-semibold text-orange-600 underline underline-offset-2"
             >
-              {agreement.title}
+              vehicle-use terms
             </button>
           </span>
         </label>
@@ -351,7 +351,7 @@ export function DriverStartTripForm({
         type="submit"
         hidden={step !== 4}
         disabled={isPending || (!!agreement && !accepted) || !sub}
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-10 w-full min-h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
+        className="w-full min-h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
       >
         <Play className="h-6 w-6" />
         {isPending ? "Starting…" : "Start trip"}

@@ -3,6 +3,14 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { isAuthorizedCron } from "@/lib/cron/auth";
 import { postToTeamGroup } from "@/lib/chat/announce";
 import { runAllWatchers, shouldAnnounce, type Finding, type Level } from "@/lib/chitsano/watchers";
+import { sendPushToManagers } from "@/lib/notifications/push";
+
+/**
+ * Findings only managers may see. The team group includes every driver, so
+ * what companies owe must never be posted there — it goes to managers and
+ * admins privately instead.
+ */
+const MANAGER_ONLY = new Set(["receivables"]);
 
 /**
  * Chitsano's rounds.
@@ -70,8 +78,25 @@ export async function GET(request: Request) {
 
   // One message, grouped by area and worst-first, so it reads like a person
   // reporting rather than a stack of separate alarms.
+  const forManagers = toAnnounce.filter((f) => MANAGER_ONLY.has(f.watcher));
+  const forTeam = toAnnounce.filter((f) => !MANAGER_ONLY.has(f.watcher));
+
+  if (forManagers.length > 0) {
+    await sendPushToManagers({
+      title: "Chitsano AI · money owed",
+      body: forManagers
+        .sort((a, b) => ORDER[a.level] - ORDER[b.level])
+        .slice(0, 4)
+        .map((f) => f.summary)
+        .join(" · ")
+        .slice(0, 400),
+      url: "/finance/debtors",
+      tag: "chitsano-receivables",
+    });
+  }
+
   const byWatcher = new Map<string, Finding[]>();
-  for (const f of toAnnounce.sort((a, b) => ORDER[a.level] - ORDER[b.level])) {
+  for (const f of forTeam.sort((a, b) => ORDER[a.level] - ORDER[b.level])) {
     byWatcher.set(f.watcher, [...(byWatcher.get(f.watcher) ?? []), f]);
   }
 
@@ -84,10 +109,12 @@ export async function GET(request: Request) {
   }
   lines.push("Tag @Chitsano if you want the detail on any of these.");
 
-  await postToTeamGroup(lines.join("\n"), {
-    pushTitle: "Chitsano AI",
-    pushBody: `${toAnnounce.length} thing${toAnnounce.length === 1 ? "" : "s"} need attention`,
-  });
+  if (forTeam.length > 0) {
+    await postToTeamGroup(lines.join("\n"), {
+      pushTitle: "Chitsano AI",
+      pushBody: `${forTeam.length} thing${forTeam.length === 1 ? "" : "s"} need attention`,
+    });
+  }
 
   await upsertAll(app, findings, now, new Set(toAnnounce.map((f) => `${f.watcher}:${f.key}`)));
 

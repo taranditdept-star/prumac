@@ -24,7 +24,10 @@ export function fmtTime(iso: string | null): string {
 }
 
 function renderBody(text: string) {
-  return text.split(/(@\w+|https?:\/\/\S+)/g).map((p, i) => {
+  // *bold* like WhatsApp: asterisks hugging the text, not spanning lines.
+  // (`.` never matches a line break, so bold cannot run across lines.)
+  return text.split(/(@\w+|https?:\/\/\S+|\*(?=\S)(?:(?!\*).)+\*)/g).map((p, i) => {
+    if (/^\*(?=\S)(?:(?!\*).)+\*$/.test(p)) return <strong key={i} className="font-bold">{p.slice(1, -1)}</strong>;
     if (/^@\w+$/.test(p)) return <span key={i} className="font-semibold text-orange-600">{p}</span>;
     if (/^https?:\/\//.test(p))
       return (
