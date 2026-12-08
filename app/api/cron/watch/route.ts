@@ -7,10 +7,13 @@ import { sendPushToManagers } from "@/lib/notifications/push";
 
 /**
  * Findings only managers may see. The team group includes every driver, so
- * what companies owe must never be posted there — it goes to managers and
- * admins privately instead.
+ * what companies owe, and whose licence or medical is expiring, must never be
+ * posted there — they go to managers and admins privately instead.
  */
-const MANAGER_ONLY = new Set(["receivables"]);
+const MANAGER_ONLY: Record<string, { title: string; url: string; tag: string }> = {
+  receivables: { title: "Chitsano AI · money owed", url: "/finance/debtors", tag: "chitsano-receivables" },
+  driver_papers: { title: "Chitsano AI · driver papers", url: "/reminders", tag: "chitsano-driver-papers" },
+};
 
 /**
  * Chitsano's rounds.
@@ -78,20 +81,21 @@ export async function GET(request: Request) {
 
   // One message, grouped by area and worst-first, so it reads like a person
   // reporting rather than a stack of separate alarms.
-  const forManagers = toAnnounce.filter((f) => MANAGER_ONLY.has(f.watcher));
-  const forTeam = toAnnounce.filter((f) => !MANAGER_ONLY.has(f.watcher));
+  const forTeam = toAnnounce.filter((f) => !(f.watcher in MANAGER_ONLY));
 
-  if (forManagers.length > 0) {
+  for (const [watcher, push] of Object.entries(MANAGER_ONLY)) {
+    const mine = toAnnounce.filter((f) => f.watcher === watcher);
+    if (mine.length === 0) continue;
     await sendPushToManagers({
-      title: "Chitsano AI · money owed",
-      body: forManagers
+      title: push.title,
+      body: mine
         .sort((a, b) => ORDER[a.level] - ORDER[b.level])
         .slice(0, 4)
         .map((f) => f.summary)
         .join(" · ")
         .slice(0, 400),
-      url: "/finance/debtors",
-      tag: "chitsano-receivables",
+      url: push.url,
+      tag: push.tag,
     });
   }
 

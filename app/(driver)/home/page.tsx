@@ -3,7 +3,7 @@ import { ComplianceCard } from "@/components/driver/ComplianceCard";
 import Link from "next/link";
 import {
   Gauge, Truck, Play, ChevronRight, ShieldCheck, ClipboardList, ClipboardCheck, AlertOctagon,
-  Activity, MapPin, Clock, CalendarDays, Award, Wrench, ArrowLeftRight,
+  Activity, MapPin, Clock, CalendarDays, Award, Wrench, ArrowLeftRight, Tractor,
 } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { getMyDriver } from "@/lib/auth/driver";
@@ -160,13 +160,14 @@ export default async function DriverHomePage() {
         <Tile href="/accident/new" icon={AlertOctagon} tone="rose" label={t("accident")} />
         <Tile href="/handover" icon={ArrowLeftRight} tone="sky" label={t("handover")} />
       </section>
-      <nav className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-500">
-        <Link href="/machine" className="py-1">Machine log</Link>
-        <Link href="/repair/new" className="py-1">Repair</Link>
-        <Link href="/scorecard" className="py-1">My score</Link>
-        <Link href="/leave" className="py-1">Leave</Link>
-        <Link href="/history" className="py-1">History</Link>
-      </nav>
+      {/* Less-used tasks: same tiles, quieter colour. (History is under
+          "View all" beside Recent trips.) */}
+      <section className="grid grid-cols-4 gap-2">
+        <Tile href="/machine" icon={Tractor} tone="slate" label="Machine log" />
+        <Tile href="/repair/new" icon={Wrench} tone="slate" label="Repair" />
+        <Tile href="/leave" icon={CalendarDays} tone="slate" label="Leave" />
+        <Tile href="/scorecard" icon={Award} tone="slate" label="My score" />
+      </section>
 
       {/* Recent trips */}
       <section>
