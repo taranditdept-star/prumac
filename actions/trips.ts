@@ -56,6 +56,18 @@ export async function startTrip(formData: FormData): Promise<ActionResult<{ id: 
   // The terms and the daily checklist depend on that, not on the caller's role.
   const drivingSelf = await isDrivingSelf(profile.id, parsed.data.driver_id);
 
+  // A driver's trip must say where it is going and, when the purpose is
+  // "Other", what it is for — the office and the WhatsApp post rely on both.
+  if (drivingSelf) {
+    const hasRoute =
+      !!parsed.data.route_description?.trim() ||
+      (!!parsed.data.origin_label?.trim() && !!parsed.data.destination_label?.trim());
+    if (!hasRoute) return { error: "Add the route first — where from and where to." };
+    if (parsed.data.purpose === "other" && !parsed.data.purpose_detail?.trim()) {
+      return { error: "Type what the trip is for." };
+    }
+  }
+
   const photoEntry = formData.get("start_odometer_photo");
   const photo = photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
 

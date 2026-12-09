@@ -24,6 +24,7 @@ interface Props {
   driverId: string;
   subsidiaries: { id: string; name: string }[];
   agreement: { id: string; title: string; body_md: string } | null;
+  lastTrip?: import("@/lib/offline/local-trip").TripPrefs | null;
   /**
    * Vehicles already out on someone else's trip, by id. A pool vehicle may be
    * driven by anyone but only by one person at a time; without this the driver
@@ -35,7 +36,7 @@ interface Props {
   driverName?: string;
 }
 
-export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, busy = {}, driverName = "Driver" }: Props) {
+export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, lastTrip = null, busy = {}, driverName = "Driver" }: Props) {
   // A trip started with no signal lives on this phone until it syncs; show it
   // instead of a fresh form so the driver can share and end it.
   const [localTrip, setLocalTrip] = useState<LocalTrip | null>(null);
@@ -176,6 +177,7 @@ export function StartTripPicker({ vehicles, driverId, subsidiaries, agreement, b
           defaultSubsidiaryId={selected.default_subsidiary_id}
           currentOdometer={Number(selected.current_odometer_km) || 0}
           agreement={agreement}
+          lastTrip={lastTrip}
         />
       ) : (
         <p className="text-sm text-ink-500 px-1">Select a vehicle above to continue.</p>

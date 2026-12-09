@@ -86,6 +86,19 @@ export default async function DriverStartTripPage() {
     busy[row.vehicle_id] = row.driver_name;
   }
 
+  // The driver's last trip prefills route / purpose / company on a phone that
+  // has not remembered them (new phone, cleared browser).
+  const { data: lastTrip } = await supabase
+    .schema("app")
+    .from("trips")
+    .select("origin_label, destination_label, purpose, purpose_detail, subsidiary_id")
+    .eq("driver_id", driver.id)
+    .not("origin_label", "is", null)
+    .not("destination_label", "is", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ origin_label: string; destination_label: string; purpose: string; purpose_detail: string | null; subsidiary_id: string }>();
+
   const subsidiaryOptions = (Array.isArray(subs) ? subs : []) as { id: string; name: string }[];
 
   // Merge assigned + pool, de-duplicated (a driver could hold a pool car too).
@@ -143,6 +156,7 @@ export default async function DriverStartTripPage() {
           driverId={driver.id}
           subsidiaries={subsidiaryOptions}
           agreement={agreement ?? null}
+          lastTrip={lastTrip ? { ...lastTrip, purpose_detail: lastTrip.purpose_detail ?? undefined } : null}
           busy={busy}
           driverName={profile.full_name ?? "Driver"}
         />

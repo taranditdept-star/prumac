@@ -27,6 +27,8 @@ interface DriverStartTripFormProps {
   defaultSubsidiaryId: string | null;
   currentOdometer: number;
   agreement: { id: string; title: string; body_md: string } | null;
+  /** The driver's last trip on the server; used when this phone remembers nothing. */
+  lastTrip?: TripPrefs | null;
   /** Called when the trip was saved on the phone only (no signal). */
   onSavedOffline?: (trip: LocalTrip) => void;
 }
@@ -49,6 +51,7 @@ export function DriverStartTripForm({
   defaultSubsidiaryId,
   currentOdometer,
   agreement,
+  lastTrip = null,
   onSavedOffline,
 }: DriverStartTripFormProps) {
   const router = useRouter();
@@ -77,8 +80,11 @@ export function DriverStartTripForm({
     // localStorage is only readable after mount; one re-render is fine here.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLastKm(bestReading(vehicleId, currentOdometer));
-    setPrefs(loadPrefs(driverId));
-  }, [vehicleId, driverId, currentOdometer]);
+    const local = loadPrefs(driverId);
+    const clean = (p: TripPrefs | null): TripPrefs =>
+      Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => !!v)) as TripPrefs;
+    setPrefs(local.origin_label && local.destination_label ? local : { ...clean(lastTrip), ...clean(local) });
+  }, [vehicleId, driverId, currentOdometer, lastTrip]);
 
   // The vehicle's owner is billed when it has one (the server enforces this);
   // otherwise the company this driver used last time.
@@ -95,6 +101,13 @@ export function DriverStartTripForm({
   const [to, setTo] = useState("");
   const [purpose, setPurpose] = useState("delivery");
   const [sub, setSub] = useState("");
+  const [detail, setDetail] = useState("");
+  // Nothing is saved or shared without a route and a company; "Other" must
+  // say what the trip is for.
+  const routeOk = !!from.trim() && !!to.trim();
+  const otherOk = purpose !== "other" || !!detail.trim();
+  /** The first screen still missing an answer, or the summary. */
+  const firstGap = () => (!routeOk ? 1 : !otherOk ? 2 : !sub ? 3 : 4);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setKm(String(lastKm));
@@ -105,6 +118,7 @@ export function DriverStartTripForm({
     setTo(prefs.destination_label ?? "");
     setPurpose(prefs.purpose ?? "delivery");
     setSub(subDefault);
+    setDetail(prefs.purpose_detail ?? "");
   }, [prefs, subDefault]);
   const go = (n: number) => {
     setStep(n);
@@ -113,7 +127,16 @@ export function DriverStartTripForm({
   };
   const afterKm = () => {
     if (!km.trim()) return;
-    go(from && to && sub ? 4 : 1);
+    go(firstGap());
+  };
+  const afterRoute = () => {
+    if (!from.trim()) { toast.error("Type where you are starting from."); document.getElementById("origin")?.focus(); return; }
+    if (!to.trim()) { toast.error("Type where you are going to."); document.getElementById("dest")?.focus(); return; }
+    go(2);
+  };
+  const afterOther = () => {
+    if (!detail.trim()) { toast.error("Type what the trip is for."); document.getElementById("other-detail")?.focus(); return; }
+    go(sub ? 4 : 3);
   };
 
   async function submit(fd: FormData, confirmed: boolean, clientRef: string) {
@@ -202,6 +225,11 @@ export function DriverStartTripForm({
       setShowTerms(true);
       return;
     }
+    if (firstGap() !== 4) {
+      toast.error(!routeOk ? "Add the route first — from and to." : !otherOk ? "Type what the trip is for." : "Choose the company.");
+      go(firstGap());
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     fd.set("vehicle_id", vehicleId);
     fd.set("driver_id", driverId);
@@ -279,9 +307,9 @@ export function DriverStartTripForm({
         <input
           id="dest" name="destination_label" value={to} onChange={(e) => setTo(e.target.value)}
           placeholder="To (e.g. Gwanda)" enterKeyHint="next" className={field}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); go(purpose ? (sub ? 4 : 3) : 2); } }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); afterRoute(); } }}
         />
-        <button type="button" onClick={() => go(2)} className={nextBtn}>Continue</button>
+        <button type="button" onClick={afterRoute} className={nextBtn}>Continue</button>
       </div>
 
       <div className={step === 2 ? "animate-in fade-in slide-in-from-right-4 duration-300" : "hidden"}>
@@ -289,9 +317,23 @@ export function DriverStartTripForm({
         <input type="hidden" name="purpose" value={purpose} />
         <div className="flex flex-wrap gap-2">
           {TRIP_PURPOSES.map(([v, l]) => (
-            <button key={v} type="button" onClick={() => { setPurpose(v); go(sub ? 4 : 3); }} className={chip(purpose === v)}>{l}</button>
+            <button key={v} type="button" onClick={() => {
+              setPurpose(v);
+              if (v === "other") setTimeout(() => document.getElementById("other-detail")?.focus(), 60);
+              else go(sub ? 4 : 3);
+            }} className={chip(purpose === v)}>{l}</button>
           ))}
         </div>
+        {purpose === "other" && (
+          <div className="mt-3 animate-in fade-in duration-200">
+            <input
+              id="other-detail" type="text" maxLength={200} value={detail} onChange={(e) => setDetail(e.target.value)}
+              placeholder="Type what the trip is for" enterKeyHint="next" className={field}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); afterOther(); } }}
+            />
+            <button type="button" onClick={afterOther} className={nextBtn}>Continue</button>
+          </div>
+        )}
       </div>
 
       <div className={step === 3 ? "animate-in fade-in slide-in-from-right-4 duration-300" : "hidden"}>
@@ -317,7 +359,8 @@ export function DriverStartTripForm({
         </div>
         <input
           name="purpose_detail" type="text" maxLength={200}
-          defaultValue={prefs.purpose_detail ?? ""} placeholder="Note (optional)" className={field}
+          value={detail} onChange={(e) => setDetail(e.target.value)}
+          placeholder={purpose === "other" ? "What the trip is for" : "Note (optional)"} className={field}
         />
         <details className="rounded-2xl bg-white border border-ink-200" open={!!photoFile}>
           <summary className="min-h-12 px-3 flex items-center gap-2 cursor-pointer list-none text-sm font-semibold text-ink-700">
@@ -355,7 +398,7 @@ export function DriverStartTripForm({
       <button
         type="submit"
         hidden={step !== 4}
-        disabled={isPending || (!!agreement && !accepted) || !sub}
+        disabled={isPending || (!!agreement && !accepted) || !sub || !routeOk || !otherOk}
         className="w-full min-h-14 rounded-2xl bg-orange-500 active:bg-orange-600 active:scale-[0.98] transition-all text-white font-bold text-lg inline-flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 disabled:opacity-50"
       >
         <Play className="h-6 w-6" />
