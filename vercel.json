@@ -24,6 +24,10 @@
       "schedule": "0 16 * * *"
     },
     {
+      "path": "/api/cron/open-trip-reminders?morning=1",
+      "schedule": "30 4 * * *"
+    },
+    {
       "path": "/api/cron/reminders",
       "schedule": "30 4 * * *"
     }

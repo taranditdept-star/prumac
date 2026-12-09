@@ -1,5 +1,6 @@
 import "server-only";
 import { createServiceClient } from "@/lib/supabase/service";
+import { fuelByVehicle, type FillRow } from "@/lib/fuel/efficiency";
 
 /**
  * The things Chitsano checks without being asked.
@@ -253,6 +254,33 @@ async function watchMissingMileage(): Promise<Finding[]> {
   }];
 }
 
+/** A stretch between fills that burnt far more fuel than the vehicle normally does. */
+async function watchFuelUse(): Promise<Finding[]> {
+  const since = new Date(Date.now() - 120 * 86_400_000).toISOString();
+  const { data } = await app()
+    .from("fuel_logs")
+    .select("id, vehicle_id, filled_at, odometer_km, litres, total_cost, is_full_tank, vehicles(plate_number)")
+    .gte("filled_at", since)
+    .limit(5000)
+    .returns<(FillRow & { vehicles: { plate_number: string } | null })[]>();
+  const rows = data ?? [];
+  const plate = new Map(rows.map((r) => [r.vehicle_id, r.vehicles?.plate_number ?? "A vehicle"]));
+  const recent = Date.now() - 21 * 86_400_000;
+  const out: Finding[] = [];
+  for (const v of fuelByVehicle(rows).values()) {
+    for (const s of v.flagged) {
+      if (new Date(s.filled_at).getTime() < recent || !v.kmPerLitre) continue;
+      out.push({
+        watcher: "fuel_use",
+        key: s.fillId,
+        level: "warn",
+        summary: `${plate.get(v.vehicle_id)} used ${Math.round(s.litres)} L for ${Math.round(s.km)} km (${s.kmPerLitre.toFixed(1)} km per litre; it normally does about ${v.kmPerLitre.toFixed(1)})`,
+      });
+    }
+  }
+  return out;
+}
+
 export const WATCHERS: { name: string; run: () => Promise<Finding[]> }[] = [
   { name: "documents", run: watchDocuments },
   { name: "driver_papers", run: watchDriverPapers },
@@ -261,6 +289,7 @@ export const WATCHERS: { name: string; run: () => Promise<Finding[]> }[] = [
   { name: "odometer_check", run: watchOdometerSanity },
   { name: "dormant_drivers", run: watchDormantDrivers },
   { name: "missing_mileage", run: watchMissingMileage },
+  { name: "fuel_use", run: watchFuelUse },
 ];
 
 export async function runAllWatchers(): Promise<Finding[]> {

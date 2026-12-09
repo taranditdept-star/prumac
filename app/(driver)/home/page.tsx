@@ -3,8 +3,9 @@ import { ComplianceCard } from "@/components/driver/ComplianceCard";
 import Link from "next/link";
 import {
   Gauge, Truck, Play, ChevronRight, ShieldCheck, ClipboardList, ClipboardCheck, AlertOctagon,
-  Activity, MapPin, Clock, CalendarDays, Award, Wrench, ArrowLeftRight, Tractor,
+  Activity, MapPin, Clock, CalendarDays, Award, Wrench, ArrowLeftRight, Tractor, Fuel,
 } from "lucide-react";
+import { StaleTripPrompt } from "@/components/driver/StaleTripPrompt";
 import { requireAuth } from "@/lib/auth/session";
 import { getMyDriver } from "@/lib/auth/driver";
 import { createClient } from "@/lib/supabase/server";
@@ -61,6 +62,9 @@ function duration(start: string | null): string {
   const h = Math.floor(m / 60);
   return `${h}h ${m % 60}m`;
 }
+
+/** Hours a trip may stay open before the driver is asked about it. */
+const STALE_TRIP_HOURS = 14;
 
 export default async function DriverHomePage() {
   const profile = await requireAuth();
@@ -123,6 +127,13 @@ export default async function DriverHomePage() {
     ).length;
   }
 
+  // A trip open this long was most likely finished and never ended.
+  const staleHours =
+    activeTrip && activeTrip.status !== "ended" && activeTrip.started_at
+      // eslint-disable-next-line react-hooks/purity
+      ? Math.floor((Date.now() - new Date(activeTrip.started_at).getTime()) / 3_600_000)
+      : 0;
+
   return (
     <div className="px-4 py-4 space-y-4">
       {/* Daily attendance check-in — top of the home screen */}
@@ -148,6 +159,9 @@ export default async function DriverHomePage() {
       )}
 
       {/* Hero card — active trip OR ready to roll */}
+      {staleHours >= STALE_TRIP_HOURS && activeTrip && (
+        <StaleTripPrompt tripId={activeTrip.id} plate={activeTrip.vehicles?.plate_number ?? "your vehicle"} hoursOpen={staleHours} />
+      )}
       {activeTrip ? (
         <ActiveTripHero trip={activeTrip} t={t} />
       ) : (
@@ -162,8 +176,9 @@ export default async function DriverHomePage() {
       </section>
       {/* Less-used tasks: same tiles, quieter colour. (History is under
           "View all" beside Recent trips.) */}
-      <section className="grid grid-cols-4 gap-2">
-        <Tile href="/machine" icon={Tractor} tone="slate" label="Machine log" />
+      <section className="grid grid-cols-5 gap-1">
+        <Tile href="/refuel" icon={Fuel} tone="slate" label="Fuel" />
+        <Tile href="/machine" icon={Tractor} tone="slate" label="Machine" />
         <Tile href="/repair/new" icon={Wrench} tone="slate" label="Repair" />
         <Tile href="/leave" icon={CalendarDays} tone="slate" label="Leave" />
         <Tile href="/scorecard" icon={Award} tone="slate" label="My score" />

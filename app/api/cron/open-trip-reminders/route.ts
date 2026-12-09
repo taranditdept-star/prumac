@@ -9,26 +9,38 @@ import { sendPushToProfiles, sendPushToManagers } from "@/lib/notifications/push
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+/** A trip open this long was most likely finished and never ended. */
+const STALE_HOURS = 14;
+
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const open = await getOpenTrips();
+  // The morning run (?morning=1) only nudges drivers whose trip stayed open
+  // overnight; the evening run nudges every open trip and reports to managers.
+  const morning = new URL(request.url).searchParams.get("morning") === "1";
+  const all = await getOpenTrips();
+  const open = morning ? all.filter((t) => t.hoursOpen >= STALE_HOURS) : all;
   if (open.length === 0) return NextResponse.json({ ok: true, open: 0 });
 
   // (a) one push per driver trip
   let driverPushes = 0;
   for (const t of open) {
     if (!t.profileId) continue;
+    const days = Math.floor(t.hoursOpen / 24);
     const r = await sendPushToProfiles([t.profileId], {
-      title: "Trip still open",
-      body: `Your trip on ${t.plate} is still open – please end it with the reading`,
+      title: t.hoursOpen >= STALE_HOURS ? "Are you still on this trip?" : "Trip still open",
+      body: t.hoursOpen >= STALE_HOURS
+        ? `Your trip on ${t.plate} has been open ${days >= 1 ? `${days} day${days === 1 ? "" : "s"}` : `${t.hoursOpen} hours`}. If you have finished, end it with the reading.`
+        : `Your trip on ${t.plate} is still open – please end it with the reading`,
       url: `/trip/${t.id}`,
       tag: `open-trip-${t.id}`,
     });
     driverPushes += r.sent;
   }
+
+  if (morning) return NextResponse.json({ ok: true, open: open.length, driverPushes, morning: true });
 
   // (b) managers: trips open more than 24 hours
   const stale = open.filter((t) => t.hoursOpen >= 24);

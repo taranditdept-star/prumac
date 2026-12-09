@@ -13,6 +13,8 @@ import { sendPushToManagers } from "@/lib/notifications/push";
 const MANAGER_ONLY: Record<string, { title: string; url: string; tag: string }> = {
   receivables: { title: "Chitsano AI · money owed", url: "/finance/debtors", tag: "chitsano-receivables" },
   driver_papers: { title: "Chitsano AI · driver papers", url: "/reminders", tag: "chitsano-driver-papers" },
+  // Possible fuel loss names a vehicle and, by implication, its driver.
+  fuel_use: { title: "Chitsano AI · fuel use", url: "/fuel", tag: "chitsano-fuel-use" },
 };
 
 /**
