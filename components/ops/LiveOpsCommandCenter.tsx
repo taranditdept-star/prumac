@@ -292,10 +292,10 @@ function SelectedVehicleCard({ p, now }: { p: FleetPosition; now: number }) {
       </div>
 
       <Link
-        href={p.trip_id ? `/trips/${p.trip_id}` : `/drivers/${p.driver_id}`}
+        href={p.trip_id ? `/trips/${p.trip_id}` : p.driver_name === "GPS tracker" && p.vehicle_id ? `/vehicles/${p.vehicle_id}` : `/drivers/${p.driver_id}`}
         className="mt-4 flex items-center justify-center gap-2 h-10 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-semibold transition-colors"
       >
-        {p.trip_id ? "Open trip" : "Driver profile"}
+        {p.trip_id ? "Open trip" : p.driver_name === "GPS tracker" ? "Open vehicle" : "Driver profile"}
         <ArrowUpRight className="h-4 w-4" />
       </Link>
     </div>

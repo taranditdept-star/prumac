@@ -38,6 +38,7 @@ import {
   BellRing,
   ShieldCheck,
   MessageSquareWarning,
+  Radio,
 } from "lucide-react";
 import type { AppRole } from "@/types/domain";
 
@@ -50,6 +51,7 @@ const SECTIONS = [
       { href: "/live", label: "Dashboard", icon: LayoutDashboard, roles: ALL },
       { href: "/assistant", label: "Chitsano AI", icon: Sparkles, roles: ALL },
       { href: "/live/map", label: "Live Map", icon: MapPin, roles: ALL },
+      { href: "/trackers", label: "GPS trackers", icon: Radio, roles: ALL },
       { href: "/dispatch", label: "Dispatch", icon: ClipboardList, roles: ALL },
       { href: "/trips", label: "Trips", icon: Map, roles: ALL },
       { href: "/trips/log", label: "Log mileage", icon: ClipboardList, roles: ALL },

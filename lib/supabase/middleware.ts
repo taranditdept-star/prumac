@@ -55,6 +55,8 @@ export async function updateSession(request: NextRequest) {
     // Cron routes authenticate themselves with CRON_SECRET (Bearer token from
     // Vercel Cron); they have no Supabase session, so skip the redirect.
     pathname.startsWith("/api/cron") ||
+    // GPS trackers post here with their own key, not a login.
+    pathname.startsWith("/api/trackers/ingest") ||
     // Shared accident reports are opened by the CEO / HR / committee, who have
     // no app account. The page authenticates them itself with the link password
     // (see actions/accident-share.ts) — this proxy is only a navigation gate, so
